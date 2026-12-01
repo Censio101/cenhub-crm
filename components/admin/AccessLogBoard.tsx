@@ -19,7 +19,6 @@ import type {
 import { formatClientDisplayName } from "@/lib/admin/format-client-display-name"
 import type { MessageKey } from "@/lib/i18n"
 import { cn } from "cn"
-import { useDelayedSkeleton } from "@/hooks/useDelayedSkeleton"
 import { useAsyncEffect } from "@/lib/react/use-async-effect"
 
 type Audience = "clients" | "admins"
@@ -86,7 +85,7 @@ export function AccessLogBoard({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const showSkeleton = useDelayedSkeleton(loading && data === null)
+  const showSkeleton = loading && data === null
 
   const lockedSlug = clientSlug
   const activeClient = lockedSlug || (audience === "clients" ? clientFilter : "")
