@@ -32,8 +32,7 @@ export async function GET(request: Request) {
       to: parsed.to,
       organizationId,
       includeSummary: parsed.format === "json" && parsed.audience === "clients" && organizationId !== null,
-      includeWorkspaceSummary:
-        parsed.format === "json" && parsed.audience === "clients" && organizationId === null,
+      includeWorkspaceSummary: parsed.format === "json" && organizationId === null,
       exportAll: parsed.format === "csv",
     })
     if (parsed.format === "csv") {

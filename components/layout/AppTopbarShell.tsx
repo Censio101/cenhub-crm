@@ -107,10 +107,12 @@ export function AppTopbarShell() {
 
   const showAdminHeaderNav = sessionReady && signedIn && useAdminShell
 
+  const reserveAdminNav = onAdminPath
   const showNavRow =
     navItems.length > 0 ||
     (reserveDashboardNav && !sessionReady) ||
-    showAdminHeaderNav
+    showAdminHeaderNav ||
+    reserveAdminNav
 
   useEffect(() => {
     if (!showClientDashboardNav) return
@@ -132,7 +134,7 @@ export function AppTopbarShell() {
       className={cn(
         "relative sticky top-0 z-40 grid min-h-[4.5rem] w-full max-w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 overflow-x-clip bg-[#0a0a0a] bg-[linear-gradient(90deg,#8f3608_0%,#5c2206_42%,#140c08_76%,#0a0a0a_100%)] px-4 py-2 font-sans sm:gap-x-3 sm:px-6 lg:px-8",
         showNavRow
-          ? "2xl:min-h-20 2xl:grid-cols-[max-content_minmax(0,1fr)_auto] 2xl:py-0"
+          ? "min-h-[5.75rem] 2xl:min-h-20 2xl:grid-cols-[max-content_minmax(0,1fr)_auto] 2xl:py-0"
           : "2xl:min-h-[4.5rem] 2xl:grid-cols-[minmax(0,1fr)_auto] 2xl:py-2"
       )}
     >
@@ -193,7 +195,13 @@ export function AppTopbarShell() {
                 items={navItems}
               />
             </Suspense>
-          ) : showAdminHeaderNav ? null : (
+          ) : showAdminHeaderNav ? null : reserveAdminNav ? (
+            <span className="inline-flex h-9 items-center gap-2" aria-hidden="true">
+              <span className="h-4 w-24 rounded-full bg-white/15" />
+              <span className="h-4 w-20 rounded-full bg-white/15" />
+              <span className="hidden h-4 w-24 rounded-full bg-white/15 sm:inline" />
+            </span>
+          ) : (
             <AppTopbarNavSkeleton />
           )}
         </nav>

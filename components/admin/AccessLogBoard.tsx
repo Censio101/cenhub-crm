@@ -3,8 +3,9 @@
 import { useMemo, useState } from "react"
 import { InfoIcon } from "lucide-react"
 import Link from "next/link"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 
+import { StatCardSkeleton, TableSkeleton } from "@/components/admin/AdminLoading"
 import { adminOutlineButtonClass, adminSectionCardClass } from "@/components/admin/admin-ui-styles"
 import type { SheetFilterChip } from "@/components/leads/LeadSheetActiveFilters"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
@@ -18,6 +19,7 @@ import type {
 import { formatClientDisplayName } from "@/lib/admin/format-client-display-name"
 import type { MessageKey } from "@/lib/i18n"
 import { cn } from "cn"
+import { useDelayedSkeleton } from "@/hooks/useDelayedSkeleton"
 import { useAsyncEffect } from "@/lib/react/use-async-effect"
 
 type Audience = "clients" | "admins"
@@ -66,12 +68,12 @@ export function AccessLogBoard({
   showAudienceTabs?: boolean
 }) {
   const { locale, t } = useLanguage()
-  const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const { pickerOrganizations } = useAdminOrganizationList()
-  const audience: Audience =
+  const [audience, setAudience] = useState<Audience>(
     showAudienceTabs && searchParams.get("tab") === "admins" ? "admins" : "clients"
+  )
   const [range, setRange] = useState<AccessRange>("30d")
   const [fromDate, setFromDate] = useState("")
   const [toDate, setToDate] = useState("")
@@ -84,19 +86,27 @@ export function AccessLogBoard({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const showSkeleton = useDelayedSkeleton(loading && data === null)
 
   const lockedSlug = clientSlug
   const activeClient = lockedSlug || (audience === "clients" ? clientFilter : "")
 
+  function prefetchAccessTab(next: Audience) {
+    if (lockedSlug || next === audience) return
+    const params = new URLSearchParams({ audience: next, range: "30d", page: "1" })
+    void fetch(`/api/admin/access-log?${params.toString()}`)
+  }
+
   function selectAudience(next: Audience) {
-    if (!showAudienceTabs) return
+    if (!showAudienceTabs || next === audience) return
+    setAudience(next)
+    setPage(1)
+    setClientFilter("")
     const params = new URLSearchParams(searchParams.toString())
     if (next === "admins") params.set("tab", "admins")
     else params.delete("tab")
     const queryString = params.toString()
-    router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false })
-    setPage(1)
-    setClientFilter("")
+    window.history.replaceState(null, "", queryString ? `${pathname}?${queryString}` : pathname)
   }
 
   useAsyncEffect(async (signal) => {
@@ -281,6 +291,8 @@ export function AccessLogBoard({
                   "rounded-lg px-3 py-1.5 text-sm font-medium",
                   audience === tab ? "bg-white text-foreground shadow-sm" : "text-muted-foreground"
                 )}
+                onMouseEnter={() => prefetchAccessTab(tab)}
+                onFocus={() => prefetchAccessTab(tab)}
                 onClick={() => selectAudience(tab)}
               >
                 {t(tab === "clients" ? "accessLogClientsTab" : "accessLogAdminsTab")}
@@ -290,14 +302,31 @@ export function AccessLogBoard({
         ) : null}
       </header>
 
-      {summary ? (
-        <AccessLogSummaryCards
-          summary={summary}
-          usersSlug={usersSlug}
-          formatWhen={(value) => dateFormat.format(new Date(value))}
-        />
-      ) : null}
-      {workspaceSummary ? <WorkspaceSummaryCards summary={workspaceSummary} /> : null}
+      <div className="grid gap-3 md:grid-cols-3">
+        {!data ? (
+          <>
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </>
+        ) : summary ? (
+          <AccessLogSummaryCards
+            summary={summary}
+            usersSlug={usersSlug}
+            formatWhen={(value) => dateFormat.format(new Date(value))}
+          />
+        ) : (
+          <WorkspaceSummaryCards
+            summary={
+              workspaceSummary ?? {
+                signInsLast30Days: 0,
+                activeClients: 0,
+                neverSignedInTotal: 0,
+              }
+            }
+          />
+        )}
+      </div>
 
       <section className={adminSectionCardClass}>
         <div className="flex flex-col gap-3 p-4">
@@ -433,7 +462,7 @@ export function AccessLogBoard({
               </button>
             </div>
           ) : null}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-h-7 flex-wrap items-center gap-2">
             {data && !loading ? (
               <p className="text-sm text-muted-foreground">{t("accessLogEventCount", { count: data.total })}</p>
             ) : null}
@@ -456,22 +485,21 @@ export function AccessLogBoard({
           </div>
         </div>
 
-        {data && !loading && data.events.length === 0 ? (
-          <div className="border-t border-[#e8e0d8] px-4 py-10 text-sm text-muted-foreground">
-            <p>{t("accessLogEmpty", { period: periodPhrase })}</p>
-            {hasNonDefaultFilters ? (
-              <button type="button" className="mt-2 font-medium text-primary" onClick={clearFilters}>
-                {t("accessLogClear")}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className={cn("max-h-[32rem] overflow-auto", data && !loading && data.events.length === 0 && "hidden")}>
-          <div className="grid gap-3 p-4 md:hidden">
-            {loading
-              ? Array.from({ length: 4 }, (_, index) => (
-                  <div key={index} className="h-24 animate-pulse rounded-xl bg-[#f3ece4]" />
+        <div className="relative min-h-[32.5rem] overflow-auto">
+          {data && !loading && data.events.length === 0 ? (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-4 text-center text-sm text-muted-foreground">
+              <p>{t("accessLogEmpty", { period: periodPhrase })}</p>
+              {hasNonDefaultFilters ? (
+                <button type="button" className="mt-2 font-medium text-primary" onClick={clearFilters}>
+                  {t("accessLogClear")}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          <div className={cn("grid gap-3 p-4 md:hidden", loading && data && "opacity-50")}>
+            {showSkeleton
+              ? Array.from({ length: 8 }, (_, index) => (
+                  <div key={index} className="skeleton-shimmer h-24 rounded-xl" />
                 ))
               : data?.events.map((row) => (
                   <EventCard
@@ -514,9 +542,9 @@ export function AccessLogBoard({
                 ) : null}
               </tr>
             </thead>
-            <tbody>
-              {loading ? (
-                <SkeletonRows columns={showClientColumn ? 5 : 4} />
+            <tbody className={cn(loading && data && "opacity-50")}>
+              {showSkeleton ? (
+                <TableSkeleton rows={8} columns={showClientColumn ? 5 : 4} />
               ) : error ? (
                 <tr>
                   <td colSpan={showClientColumn ? 5 : 4} className="px-4 py-10 text-sm text-destructive">
@@ -592,14 +620,13 @@ export function AccessLogBoard({
           </table>
         </div>
 
-        {data && data.total > data.pageSize ? (
-          <div className="flex items-center justify-between gap-3 border-t border-[#efe7df] px-4 py-3">
+        <div className="flex min-h-14 items-center justify-between gap-3 border-t border-[#efe7df] px-4 py-3">
             <p className="text-sm text-muted-foreground">{t("accessLogPage", { page })}</p>
             <div className="flex gap-2">
               <button
                 type="button"
                 className={cn(adminOutlineButtonClass, "rounded-lg px-3 py-1.5 text-sm")}
-                disabled={page <= 1 || loading}
+                disabled={page <= 1 || loading || !data || data.total <= data.pageSize}
                 onClick={() => setPage((current) => Math.max(1, current - 1))}
               >
                 {t("accessLogPrevious")}
@@ -607,14 +634,13 @@ export function AccessLogBoard({
               <button
                 type="button"
                 className={cn(adminOutlineButtonClass, "rounded-lg px-3 py-1.5 text-sm")}
-                disabled={page >= totalPages || loading}
+                disabled={!data || page >= totalPages || loading}
                 onClick={() => setPage((current) => current + 1)}
               >
                 {t("accessLogNext")}
               </button>
             </div>
           </div>
-        ) : null}
       </section>
     </div>
   )
@@ -681,22 +707,6 @@ function EventCard({
   )
 }
 
-function SkeletonRows({ columns }: { columns: number }) {
-  return (
-    <>
-      {Array.from({ length: 6 }, (_, row) => (
-        <tr key={row} className="border-t border-[#efe7df]">
-          {Array.from({ length: columns }, (_, column) => (
-            <td key={column} className="px-4 py-3">
-              <div className="h-4 w-24 animate-pulse rounded bg-[#f3ece4]" />
-            </td>
-          ))}
-        </tr>
-      ))}
-    </>
-  )
-}
-
 function AccessLogSummaryCards({
   summary,
   usersSlug,
@@ -711,18 +721,18 @@ function AccessLogSummaryCards({
   const extra = Math.max(0, summary.neverSignedInTotal - shown.length)
   const usersHref = usersSlug ? `/admin/clients/${usersSlug}/users` : null
   return (
-    <div className="grid gap-3 md:grid-cols-3">
-      <article className={cn(adminSectionCardClass, "p-4")}>
+    <>
+      <article className={cn(adminSectionCardClass, "flex min-h-[5.5rem] flex-col justify-center p-4")}>
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("accessLogLastSignIn")}</p>
         <p className="mt-2 text-lg font-medium">
           {summary.lastSignInAt ? formatWhen(summary.lastSignInAt) : t("accessLogLastSignInEmpty")}
         </p>
       </article>
-      <article className={cn(adminSectionCardClass, "p-4")}>
+      <article className={cn(adminSectionCardClass, "flex min-h-[5.5rem] flex-col justify-center p-4")}>
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("accessLogSignIns30")}</p>
         <p className="mt-2 text-lg font-medium">{summary.signInsLast30Days}</p>
       </article>
-      <article className={cn(adminSectionCardClass, "p-4")}>
+      <article className={cn(adminSectionCardClass, "flex min-h-[5.5rem] flex-col justify-center p-4")}>
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("accessLogNeverSignedIn")}</p>
         {shown.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">{t("accessLogNeverEmpty")}</p>
@@ -746,7 +756,7 @@ function AccessLogSummaryCards({
           </ul>
         )}
       </article>
-    </div>
+    </>
   )
 }
 
@@ -758,13 +768,13 @@ function WorkspaceSummaryCards({ summary }: { summary: AccessLogWorkspaceSummary
     { label: t("accessLogNeverSignedInCount"), value: String(summary.neverSignedInTotal) },
   ]
   return (
-    <div className="grid gap-3 md:grid-cols-3">
+    <>
       {cards.map((card) => (
-        <article key={card.label} className={cn(adminSectionCardClass, "p-4")}>
+        <article key={card.label} className={cn(adminSectionCardClass, "flex min-h-[5.5rem] flex-col justify-center p-4")}>
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{card.label}</p>
           <p className="mt-2 text-lg font-medium">{card.value}</p>
         </article>
       ))}
-    </div>
+    </>
   )
 }

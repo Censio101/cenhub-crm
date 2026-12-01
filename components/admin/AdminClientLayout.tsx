@@ -147,6 +147,10 @@ export function AdminClientLayout({ children }: { children: ReactNode }) {
     )
   }
 
+  if (!isReady && section === "access-log") {
+    return <div className={heroWidthClass}>{children}</div>
+  }
+
   if (!isReady) {
     const isClientSwitch =
       !isColdLoad &&

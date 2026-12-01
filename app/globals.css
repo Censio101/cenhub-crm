@@ -161,7 +161,7 @@
     transparent 70%
   );
   background-size: 200% 100%;
-  animation: skeleton-shimmer 1.8s ease-in-out infinite;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
 }
 
 /* Thin indeterminate progress line shown while filters change. */

@@ -161,7 +161,9 @@ export async function listAccessEvents(admin: SupabaseClient, input: ListInput) 
     input.includeSummary && input.organizationId
       ? await loadSummary(admin, input.organizationId)
       : null
-  const workspaceSummary = input.includeWorkspaceSummary ? await loadWorkspaceSummary(admin) : null
+  const workspaceSummary = input.includeWorkspaceSummary
+    ? await loadWorkspaceSummary(admin, input.audience)
+    : null
 
   return {
     events,
@@ -236,26 +238,30 @@ async function loadSummary(admin: SupabaseClient, organizationId: string): Promi
   }
 }
 
-async function loadWorkspaceSummary(admin: SupabaseClient): Promise<AccessLogWorkspaceSummary> {
+async function loadWorkspaceSummary(
+  admin: SupabaseClient,
+  audience: AccessAudience
+): Promise<AccessLogWorkspaceSummary> {
   const since = accessRangeStart("30d") ?? new Date(0).toISOString()
+  const roles = accessLogRoles(audience)
   const [countResult, loginOrgs, neverCount] = await Promise.all([
     admin
       .from("access_events")
       .select("id", { count: "exact", head: true })
-      .in("role", accessLogRoles("clients"))
+      .in("role", roles)
       .eq("event", "login")
       .gte("created_at", since),
     admin
       .from("access_events")
       .select("organization_id")
-      .in("role", accessLogRoles("clients"))
+      .in("role", roles)
       .eq("event", "login")
       .gte("created_at", since)
       .limit(5000),
     admin
       .from("profiles")
       .select("id", { count: "exact", head: true })
-      .in("role", accessLogRoles("clients"))
+      .in("role", roles)
       .is("last_sign_in_at", null),
   ])
   if (countResult.error) throw countResult.error
