@@ -82,10 +82,12 @@ export function AccessLogBoard({
   const [customOpen, setCustomOpen] = useState(false)
   const [page, setPage] = useState(1)
   const [data, setData] = useState<AccessLogResponse | null>(null)
+  const [dataAudience, setDataAudience] = useState<Audience | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const showSkeleton = loading && data === null
+  const waitingForThisTab = data === null || dataAudience !== audience
+  const showSkeleton = loading && waitingForThisTab
 
   const lockedSlug = clientSlug
   const activeClient = lockedSlug || (audience === "clients" ? clientFilter : "")
@@ -136,10 +138,12 @@ export function AccessLogBoard({
       if (signal.cancelled) return
       if (!response.ok) throw new Error("load failed")
       setData((await response.json()) as AccessLogResponse)
+      setDataAudience(audience)
     } catch {
       if (signal.cancelled) return
       setError(true)
       setData(null)
+      setDataAudience(null)
     } finally {
       if (!signal.cancelled) setLoading(false)
     }
@@ -302,7 +306,7 @@ export function AccessLogBoard({
       </header>
 
       <div className="grid gap-3 md:grid-cols-3">
-        {!data ? (
+        {waitingForThisTab ? (
           <>
             <StatCardSkeleton />
             <StatCardSkeleton />
@@ -485,7 +489,7 @@ export function AccessLogBoard({
         </div>
 
         <div className="relative min-h-[32.5rem] overflow-auto">
-          {data && !loading && data.events.length === 0 ? (
+          {data && !waitingForThisTab && !loading && data.events.length === 0 ? (
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-4 text-center text-sm text-muted-foreground">
               <p>{t("accessLogEmpty", { period: periodPhrase })}</p>
               {hasNonDefaultFilters ? (
@@ -495,7 +499,7 @@ export function AccessLogBoard({
               ) : null}
             </div>
           ) : null}
-          <div className={cn("grid gap-3 p-4 md:hidden", loading && data && "opacity-50")}>
+          <div className={cn("grid gap-3 p-4 md:hidden", loading && data && !waitingForThisTab && "opacity-50")}>
             {showSkeleton
               ? Array.from({ length: 8 }, (_, index) => (
                   <div key={index} className="skeleton-shimmer h-24 rounded-xl" />
@@ -541,7 +545,7 @@ export function AccessLogBoard({
                 ) : null}
               </tr>
             </thead>
-            <tbody className={cn(loading && data && "opacity-50")}>
+            <tbody className={cn(loading && data && !waitingForThisTab && "opacity-50")}>
               {showSkeleton ? (
                 <TableSkeleton rows={8} columns={showClientColumn ? 5 : 4} />
               ) : error ? (
