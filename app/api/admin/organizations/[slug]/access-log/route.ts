@@ -28,7 +28,6 @@ export async function GET(request: Request, context: RouteContext) {
       page: parsed.page,
       from: parsed.from,
       to: parsed.to,
-      hidePreview: parsed.hidePreview,
       organizationId: organization.id,
       includeSummary: parsed.format === "json",
       includeWorkspaceSummary: false,

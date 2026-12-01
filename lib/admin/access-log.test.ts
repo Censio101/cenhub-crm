@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import {
   accessRangeStart,
   buildAccessEventInsert,
-  isPreviewAccessEvent,
   isUniqueViolation,
   laterIso,
   parseAccessLogQuery,
@@ -73,22 +72,11 @@ describe("access log", () => {
     expect(start).toBe("2026-11-30T23:00:00.000Z")
   })
 
-  it("treats example.com and preview sessions as sample rows", () => {
-    expect(isPreviewAccessEvent({ email: "preview-user@example.com", sessionId: "sess" })).toBe(true)
-    expect(isPreviewAccessEvent({ email: "a@client.dk", sessionId: "preview-1" })).toBe(true)
-    expect(isPreviewAccessEvent({ email: "a@client.dk", sessionId: "real" })).toBe(false)
-  })
-
   it("uses the later of the event time and the profile time", () => {
     expect(laterIso("2026-12-01T10:00:00.000Z", "2026-11-01T10:00:00.000Z")).toBe(
       "2026-12-01T10:00:00.000Z"
     )
     expect(laterIso(null, "2026-11-01T10:00:00.000Z")).toBe("2026-11-01T10:00:00.000Z")
-  })
-
-  it("hides preview rows unless preview=1", () => {
-    expect(parseAccessLogQuery(new URLSearchParams()).hidePreview).toBe(true)
-    expect(parseAccessLogQuery(new URLSearchParams("preview=1")).hidePreview).toBe(false)
   })
 
   it("does not carry a client filter onto the admin tab", () => {

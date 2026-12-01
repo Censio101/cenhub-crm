@@ -69,7 +69,6 @@ export type ParsedAccessLogQuery = {
   clientSlug: string | null
   from: string | null
   to: string | null
-  hidePreview: boolean
   format: "json" | "csv"
 }
 
@@ -101,19 +100,8 @@ export function parseAccessLogQuery(params: URLSearchParams): ParsedAccessLogQue
     clientSlug: audience === "admins" ? null : clientSlug,
     from,
     to,
-    hidePreview: params.get("preview") !== "1",
     format: params.get("format") === "csv" ? "csv" : "json",
   }
-}
-
-/** Sample rows inserted for the UI, or any address at example.com. */
-export function isPreviewAccessEvent(input: {
-  email: string | null
-  sessionId: string | null
-}): boolean {
-  const email = input.email?.trim().toLowerCase() ?? ""
-  if (email.endsWith("@example.com")) return true
-  return (input.sessionId ?? "").startsWith("preview-")
 }
 
 /** The later of two timestamps. Used so last sign-in matches the event list. */
@@ -195,20 +183,11 @@ export function accessEventsToCsv(
     role: string
     event: string
     organizationName: string | null
-    preview: boolean
   }[]
 ): string {
-  const header = ["When", "Person", "Email", "Role", "Event", "Client", "Preview"]
+  const header = ["When", "Person", "Email", "Role", "Event", "Client"]
   const lines = events.map((row) =>
-    [
-      row.createdAt,
-      row.fullName ?? "",
-      row.email ?? "",
-      row.role,
-      row.event,
-      row.organizationName ?? "",
-      row.preview ? "yes" : "no",
-    ]
+    [row.createdAt, row.fullName ?? "", row.email ?? "", row.role, row.event, row.organizationName ?? ""]
       .map(csvCell)
       .join(",")
   )

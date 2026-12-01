@@ -30,7 +30,6 @@ export async function GET(request: Request) {
       page: parsed.page,
       from: parsed.from,
       to: parsed.to,
-      hidePreview: parsed.hidePreview,
       organizationId,
       includeSummary: parsed.format === "json" && parsed.audience === "clients" && organizationId !== null,
       includeWorkspaceSummary:

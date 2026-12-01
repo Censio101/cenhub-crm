@@ -78,7 +78,6 @@ export function AccessLogBoard({
   const [event, setEvent] = useState<AccessEventName | "">("")
   const [query, setQuery] = useState("")
   const [clientFilter, setClientFilter] = useState("")
-  const [hidePreview, setHidePreview] = useState(true)
   const [customOpen, setCustomOpen] = useState(false)
   const [page, setPage] = useState(1)
   const [data, setData] = useState<AccessLogResponse | null>(null)
@@ -111,7 +110,6 @@ export function AccessLogBoard({
     }
     if (event) params.set("event", event)
     if (query.trim()) params.set("q", query.trim())
-    if (!hidePreview) params.set("preview", "1")
 
     const path = lockedSlug
       ? `/api/admin/organizations/${encodeURIComponent(lockedSlug)}/access-log`
@@ -136,7 +134,7 @@ export function AccessLogBoard({
     } finally {
       if (!signal.cancelled) setLoading(false)
     }
-  }, [activeClient, audience, clientFilter, event, fromDate, hidePreview, lockedSlug, page, query, range, toDate])
+  }, [activeClient, audience, clientFilter, event, fromDate, lockedSlug, page, query, range, toDate])
 
   const dateFormat = useMemo(
     () =>
@@ -228,7 +226,6 @@ export function AccessLogBoard({
     setEvent("")
     setQuery("")
     setClientFilter("")
-    setHidePreview(true)
     setCustomOpen(false)
     setPage(1)
   }
@@ -244,7 +241,6 @@ export function AccessLogBoard({
     }
     if (event) params.set("event", event)
     if (query.trim()) params.set("q", query.trim())
-    if (!hidePreview) params.set("preview", "1")
     const path = lockedSlug
       ? `/api/admin/organizations/${encodeURIComponent(lockedSlug)}/access-log`
       : "/api/admin/access-log"
@@ -346,17 +342,6 @@ export function AccessLogBoard({
                 ))}
               </select>
             ) : null}
-            <label className="inline-flex h-9 items-center gap-2 rounded-full border border-[#d3c3b2] bg-white px-3 text-sm">
-              <input
-                type="checkbox"
-                checked={!hidePreview}
-                onChange={(input) => {
-                  setHidePreview(!input.target.checked)
-                  setPage(1)
-                }}
-              />
-              {t("accessLogIncludePreview")}
-            </label>
             <button
               type="button"
               className={cn(adminOutlineButtonClass, "h-9 rounded-full px-3 text-sm")}
@@ -473,30 +458,12 @@ export function AccessLogBoard({
 
         {data && !loading && data.events.length === 0 ? (
           <div className="border-t border-[#e8e0d8] px-4 py-10 text-sm text-muted-foreground">
-            {hidePreview && !hasNonDefaultFilters && audience === "clients" ? (
-              <>
-                <p>{t("accessLogEmptyHidden")}</p>
-                <button
-                  type="button"
-                  className="mt-2 font-medium text-primary"
-                  onClick={() => {
-                    setHidePreview(false)
-                    setPage(1)
-                  }}
-                >
-                  {t("accessLogIncludePreview")}
-                </button>
-              </>
-            ) : (
-              <>
-                <p>{t("accessLogEmpty", { period: periodPhrase })}</p>
-                {hasNonDefaultFilters ? (
-                  <button type="button" className="mt-2 font-medium text-primary" onClick={clearFilters}>
-                    {t("accessLogClear")}
-                  </button>
-                ) : null}
-              </>
-            )}
+            <p>{t("accessLogEmpty", { period: periodPhrase })}</p>
+            {hasNonDefaultFilters ? (
+              <button type="button" className="mt-2 font-medium text-primary" onClick={clearFilters}>
+                {t("accessLogClear")}
+              </button>
+            ) : null}
           </div>
         ) : null}
 
@@ -579,11 +546,6 @@ export function AccessLogBoard({
                         >
                           {label}
                         </button>
-                        {row.preview ? (
-                          <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-950">
-                            {t("accessLogPreview")}
-                          </span>
-                        ) : null}
                         {name && row.email ? <div className="text-muted-foreground">{row.email}</div> : null}
                       </td>
                       <td className="px-4 py-3">
@@ -687,11 +649,6 @@ function EventCard({
       >
         {label}
       </button>
-      {row.preview ? (
-        <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-950">
-          {t("accessLogPreview")}
-        </span>
-      ) : null}
       <div className="mt-2 flex flex-wrap gap-2">
         <span
           className={cn(

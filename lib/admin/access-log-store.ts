@@ -8,7 +8,6 @@ import {
   anonymizeAccessEventsForUser,
   buildAccessEventInsert,
   escapeIlike,
-  isPreviewAccessEvent,
   isUniqueViolation,
   laterIso,
   type AccessAudience,
@@ -28,7 +27,6 @@ export type AccessEventRow = {
   organizationName: string | null
   organizationSlug: string | null
   createdAt: string
-  preview: boolean
 }
 
 export type NeverSignedInPerson = {
@@ -58,7 +56,6 @@ type ListInput = {
   page: number
   from: string | null
   to: string | null
-  hidePreview: boolean
   organizationId: string | null
   includeSummary: boolean
   includeWorkspaceSummary: boolean
@@ -99,11 +96,6 @@ function applyEventFilters(
   if (input.event) next = next.eq("event", input.event)
   if (window.start) next = next.gte("created_at", window.start)
   if (window.end) next = next.lt("created_at", window.end)
-  if (input.hidePreview) {
-    next = next
-      .or("email.is.null,email.not.ilike.%@example.com")
-      .or("session_id.not.like.preview-%")
-  }
   const needle = escapeIlike(input.q)
   if (needle) next = next.or(`full_name.ilike.%${needle}%,email.ilike.%${needle}%`)
   return next
@@ -152,7 +144,6 @@ export async function listAccessEvents(admin: SupabaseClient, input: ListInput) 
 
   const events: AccessEventRow[] = (data ?? []).map((row) => {
     const email = row.email
-    const sessionId = row.session_id
     const organizationId = row.organization_id
     return {
       id: row.id,
@@ -163,17 +154,14 @@ export async function listAccessEvents(admin: SupabaseClient, input: ListInput) 
       organizationName: row.organization_name,
       organizationSlug: organizationId ? (slugById.get(organizationId) ?? null) : null,
       createdAt: row.created_at,
-      preview: isPreviewAccessEvent({ email, sessionId }),
     }
   })
 
   const summary =
     input.includeSummary && input.organizationId
-      ? await loadSummary(admin, input.organizationId, input.hidePreview)
+      ? await loadSummary(admin, input.organizationId)
       : null
-  const workspaceSummary = input.includeWorkspaceSummary
-    ? await loadWorkspaceSummary(admin, input.hidePreview)
-    : null
+  const workspaceSummary = input.includeWorkspaceSummary ? await loadWorkspaceSummary(admin) : null
 
   return {
     events,
@@ -185,30 +173,17 @@ export async function listAccessEvents(admin: SupabaseClient, input: ListInput) 
   }
 }
 
-function hidePreviewRows<Q extends { or: (filters: string) => Q }>(query: Q, hidePreview: boolean): Q {
-  if (!hidePreview) return query
-  return query
-    .or("email.is.null,email.not.ilike.%@example.com")
-    .or("session_id.not.like.preview-%")
-}
-
-async function loadSummary(
-  admin: SupabaseClient,
-  organizationId: string,
-  hidePreview: boolean
-): Promise<AccessLogSummary> {
+async function loadSummary(admin: SupabaseClient, organizationId: string): Promise<AccessLogSummary> {
   const since = accessRangeStart("30d")
   const [latestEvent, latestProfile, countResult, never, neverCount] = await Promise.all([
-    hidePreviewRows(
-      admin
-        .from("access_events")
-        .select("created_at")
-        .eq("organization_id", organizationId)
-        .eq("event", "login")
-        .order("created_at", { ascending: false })
-        .limit(1),
-      hidePreview
-    ).maybeSingle(),
+    admin
+      .from("access_events")
+      .select("created_at")
+      .eq("organization_id", organizationId)
+      .eq("event", "login")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
     admin
       .from("profiles")
       .select("last_sign_in_at")
@@ -218,15 +193,12 @@ async function loadSummary(
       .order("last_sign_in_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
-    hidePreviewRows(
-      admin
-        .from("access_events")
-        .select("id", { count: "exact", head: true })
-        .eq("organization_id", organizationId)
-        .eq("event", "login")
-        .gte("created_at", since ?? new Date(0).toISOString()),
-      hidePreview
-    ),
+    admin
+      .from("access_events")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", organizationId)
+      .eq("event", "login")
+      .gte("created_at", since ?? new Date(0).toISOString()),
     admin
       .from("profiles")
       .select("id, full_name, email")
@@ -264,31 +236,22 @@ async function loadSummary(
   }
 }
 
-async function loadWorkspaceSummary(
-  admin: SupabaseClient,
-  hidePreview: boolean
-): Promise<AccessLogWorkspaceSummary> {
+async function loadWorkspaceSummary(admin: SupabaseClient): Promise<AccessLogWorkspaceSummary> {
   const since = accessRangeStart("30d") ?? new Date(0).toISOString()
   const [countResult, loginOrgs, neverCount] = await Promise.all([
-    hidePreviewRows(
-      admin
-        .from("access_events")
-        .select("id", { count: "exact", head: true })
-        .in("role", accessLogRoles("clients"))
-        .eq("event", "login")
-        .gte("created_at", since),
-      hidePreview
-    ),
-    hidePreviewRows(
-      admin
-        .from("access_events")
-        .select("organization_id")
-        .in("role", accessLogRoles("clients"))
-        .eq("event", "login")
-        .gte("created_at", since)
-        .limit(5000),
-      hidePreview
-    ),
+    admin
+      .from("access_events")
+      .select("id", { count: "exact", head: true })
+      .in("role", accessLogRoles("clients"))
+      .eq("event", "login")
+      .gte("created_at", since),
+    admin
+      .from("access_events")
+      .select("organization_id")
+      .in("role", accessLogRoles("clients"))
+      .eq("event", "login")
+      .gte("created_at", since)
+      .limit(5000),
     admin
       .from("profiles")
       .select("id", { count: "exact", head: true })
