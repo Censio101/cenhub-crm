@@ -8,6 +8,7 @@ const RESERVED_ADMIN_SEGMENTS = new Set([
   "onboarding",
   "clients",
   "services",
+  "access-log",
 ])
 
 export type AdminClientSection =
@@ -23,6 +24,7 @@ export type AdminClientSection =
   | "import"
   | "services"
   | "email"
+  | "access-log"
   | "settings"
 
 export function parseAdminClientSlug(pathname: string): string | null {
@@ -104,6 +106,12 @@ function sectionSuffix(pathname: string, slug: string): AdminClientSection | nul
     pathname.startsWith(`${legacyBase}/email`)
   ) {
     return "email"
+  }
+  if (
+    pathname.startsWith(`${canonicalBase}/access-log`) ||
+    pathname.startsWith(`${legacyBase}/access-log`)
+  ) {
+    return "access-log"
   }
   if (
     pathname.startsWith(`${canonicalBase}/settings`) ||

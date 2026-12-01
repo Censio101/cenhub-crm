@@ -26,9 +26,9 @@ import {
   formatClientDisplayName,
 } from "@/lib/admin/format-client-display-name"
 import { clearActiveOrganization } from "@/lib/admin/clear-active-organization"
+import { signOutRecordingAccess } from "@/lib/auth/report-access-login"
 import { openClientDashboard } from "@/lib/admin/open-client-dashboard"
 import { sanitizeStoredProfileImage } from "@/lib/auth/profile-image-sanitize"
-import { createClient } from "@/lib/supabase/client"
 import {
   isAdminAllClientsNavActive,
   isAdminClientDashboardNavActive,
@@ -271,8 +271,7 @@ export function AdminProfileMenu({ menuReady, sessionLoading }: AdminProfileMenu
             if (!menuReady) return
             void (async () => {
               await clearActiveOrganization()
-              const supabase = createClient()
-              await supabase.auth.signOut()
+              await signOutRecordingAccess()
               router.push("/logget-ud")
             })()
           }}

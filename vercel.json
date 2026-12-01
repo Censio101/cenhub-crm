@@ -16,6 +16,10 @@
     {
       "path": "/api/cron/purge-auth-request-log",
       "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/cron/purge-access-events",
+      "schedule": "40 3 * * *"
     }
   ]
 }

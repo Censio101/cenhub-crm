@@ -15,12 +15,12 @@ import {
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { useSession } from "@/components/session/SessionProvider"
 import { clientInitialsFromName } from "@/lib/admin/format-client-display-name"
+import { signOutRecordingAccess } from "@/lib/auth/report-access-login"
 import { clearClientCaches } from "@/lib/data/client-cache"
 import {
   profileMenuActiveItemClassName,
   profileMenuContentClassName,
 } from "@/lib/layout/admin-profile-nav-active"
-import { createClient } from "@/lib/supabase/client"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import {
@@ -205,8 +205,7 @@ export function ClientProfileMenu({ menuReady, sessionLoading }: ClientProfileMe
           onClick={() => {
             if (!menuReady) return
             void (async () => {
-              const supabase = createClient()
-              await supabase.auth.signOut()
+              await signOutRecordingAccess()
               clearClientCaches()
               router.replace("/logget-ud")
             })()

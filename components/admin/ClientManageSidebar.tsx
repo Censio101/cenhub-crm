@@ -11,6 +11,7 @@ import {
   FileUpIcon,
   WrenchIcon,
   FunnelIcon,
+  HistoryIcon,
   LayoutGridIcon,
   MailIcon,
   Settings2Icon,
@@ -89,6 +90,7 @@ export function ClientManageSidebar() {
     router.prefetch(adminClientSettingsSectionPath(slug, "industries"))
     router.prefetch(adminClientSettingsSectionPath(slug, "lead-sheet"))
     router.prefetch(adminClientSettingsSectionPath(slug, "users"))
+    router.prefetch(adminClientSettingsSectionPath(slug, "access-log"))
     router.prefetch(adminClientSettingsSectionPath(slug, "funnels"))
     router.prefetch(adminClientSettingsSectionPath(slug, "import"))
     router.prefetch(adminClientSettingsSectionPath(slug, "services"))
@@ -152,6 +154,12 @@ export function ClientManageSidebar() {
       labelKey: "clientNavUsers",
       icon: UsersIcon,
       active: section === "users",
+    },
+    {
+      href: adminClientSettingsSectionPath(slug, "access-log"),
+      labelKey: "clientNavAccessLog",
+      icon: HistoryIcon,
+      active: section === "access-log",
     },
     {
       href: adminClientSettingsSectionPath(slug, "funnels"),

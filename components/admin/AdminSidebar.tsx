@@ -6,6 +6,7 @@ import {
   Building2Icon,
   RefreshCwIcon,
   ClipboardListIcon,
+  HistoryIcon,
   LayoutGridIcon,
   LayersIcon,
   TagsIcon,
@@ -131,6 +132,12 @@ export function AdminSidebar() {
       labelKey: "navIntegrations",
       icon: MailIcon,
       active: pathname.startsWith("/admin/integrations"),
+    },
+    {
+      href: "/admin/access-log",
+      labelKey: "navAccessLog",
+      icon: HistoryIcon,
+      active: pathname.startsWith("/admin/access-log"),
     },
     {
       href: "/admin/settings",

@@ -260,7 +260,7 @@ export function AdminClientLayout({ children }: { children: ReactNode }) {
             ? cn(contentWidthClass, "max-w-4xl")
             : isMetaInstantForms
               ? heroWidthClass
-              : isLeadSheet || isFunnels || section === "import"
+              : isLeadSheet || isFunnels || section === "import" || section === "access-log"
                 ? heroWidthClass
                 : isIndustries ||
                     section === "services" ||

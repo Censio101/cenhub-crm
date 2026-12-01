@@ -21,6 +21,7 @@ import { clientApiFetch } from "@/lib/data/client-api-fetch"
 import { fetchJsonDeduped } from "@/lib/data/in-flight"
 import type { UserRole } from "@/lib/db/types"
 import { useSupabaseSession } from "@/lib/auth/use-supabase-session"
+import { reportAccessLogin } from "@/lib/auth/report-access-login"
 import { createClient, isBrowserSupabaseConfigured } from "@/lib/supabase/client"
 import { useAsyncEffect } from "@/lib/react/use-async-effect"
 import type { ActiveOrganization } from "@/hooks/useActiveOrganization"
@@ -83,6 +84,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })
     return () => subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    if (!configured || !isAuthenticated) return
+    void reportAccessLogin()
+  }, [configured, isAuthenticated, authUser?.id])
 
   const reload = useCallback(async (options?: SessionReloadOptions) => {
     if (reloadInFlightRef.current) {
