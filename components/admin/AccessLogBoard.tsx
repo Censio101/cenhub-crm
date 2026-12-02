@@ -6,6 +6,7 @@ import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 
 import { StatCardSkeleton, TableSkeleton } from "@/components/admin/AdminLoading"
+import { AccessLogEventCount, LogStatusBar } from "@/components/admin/LogStatusBar"
 import { adminOutlineButtonClass, adminSectionCardClass } from "@/components/admin/admin-ui-styles"
 import type { SheetFilterChip } from "@/components/leads/LeadSheetActiveFilters"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
@@ -19,6 +20,7 @@ import type {
 import { formatClientDisplayName } from "@/lib/admin/format-client-display-name"
 import type { MessageKey } from "@/lib/i18n"
 import { cn } from "cn"
+import { useDelayedSkeleton } from "@/hooks/useDelayedSkeleton"
 import { useAsyncEffect } from "@/lib/react/use-async-effect"
 
 type Audience = "clients" | "admins"
@@ -83,14 +85,21 @@ export function AccessLogBoard({
   const [page, setPage] = useState(1)
   const [data, setData] = useState<AccessLogResponse | null>(null)
   const [dataAudience, setDataAudience] = useState<Audience | null>(null)
+  const [settledTotal, setSettledTotal] = useState<number | null>(null)
+  const [cards, setCards] = useState<AccessLogResponse | null>(null)
+  const [cardScope, setCardScope] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const waitingForThisTab = data === null || dataAudience !== audience
-  const showSkeleton = loading && waitingForThisTab
+  const showSkeleton = useDelayedSkeleton(loading && data === null)
 
   const lockedSlug = clientSlug
   const activeClient = lockedSlug || (audience === "clients" ? clientFilter : "")
+  const summaryScope = lockedSlug
+    ? `client:${lockedSlug}`
+    : audience === "admins"
+      ? "admins"
+      : `clients:${clientFilter}`
 
   function prefetchAccessTab(next: Audience) {
     if (lockedSlug || next === audience) return
@@ -121,6 +130,7 @@ export function AccessLogBoard({
     }
     if (event) params.set("event", event)
     if (query.trim()) params.set("q", query.trim())
+    if (cardScope !== summaryScope) params.set("summary", "1")
 
     const path = lockedSlug
       ? `/api/admin/organizations/${encodeURIComponent(lockedSlug)}/access-log`
@@ -137,17 +147,24 @@ export function AccessLogBoard({
       const response = await fetch(`${path}?${params.toString()}`, { cache: "no-store" })
       if (signal.cancelled) return
       if (!response.ok) throw new Error("load failed")
-      setData((await response.json()) as AccessLogResponse)
+      const json = (await response.json()) as AccessLogResponse
+      setData(json)
       setDataAudience(audience)
+      setSettledTotal(json.total)
+      if (json.summary || json.workspaceSummary) {
+        setCards(json)
+        setCardScope(summaryScope)
+      }
     } catch {
       if (signal.cancelled) return
       setError(true)
       setData(null)
       setDataAudience(null)
+      setSettledTotal(null)
     } finally {
       if (!signal.cancelled) setLoading(false)
     }
-  }, [activeClient, audience, clientFilter, event, fromDate, lockedSlug, page, query, range, toDate])
+  }, [activeClient, audience, cardScope, clientFilter, event, fromDate, lockedSlug, page, query, range, summaryScope, toDate])
 
   const dateFormat = useMemo(
     () =>
@@ -160,13 +177,14 @@ export function AccessLogBoard({
   )
 
   const showClientColumn = !lockedSlug && audience === "clients"
-  const summary = data?.summary ?? null
-  const workspaceSummary = !lockedSlug && audience === "clients" ? (data?.workspaceSummary ?? null) : null
+  const summary = cardScope === summaryScope ? (cards?.summary ?? null) : null
+  const workspaceSummary =
+    cardScope === summaryScope && !lockedSlug && !summary ? (cards?.workspaceSummary ?? null) : null
   const usersSlug = lockedSlug || clientFilter
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / (data?.pageSize ?? 50)))
   const periodPhrase =
     fromDate || toDate
-      ? [fromDate, toDate].filter(Boolean).join(" – ")
+      ? t("accessLogPeriodRange")
       : range === "today"
         ? t("accessLogPeriodToday")
         : range === "7d"
@@ -305,29 +323,29 @@ export function AccessLogBoard({
         ) : null}
       </header>
 
-      <div className="grid gap-3 md:grid-cols-3">
-        {waitingForThisTab ? (
-          <>
-            <StatCardSkeleton />
-            <StatCardSkeleton />
-            <StatCardSkeleton />
-          </>
-        ) : summary ? (
+      <div className={cn("grid gap-3 md:grid-cols-3", cards && cardScope !== summaryScope && "opacity-50")}>
+        {summary ? (
           <AccessLogSummaryCards
             summary={summary}
             usersSlug={usersSlug}
             formatWhen={(value) => dateFormat.format(new Date(value))}
           />
-        ) : (
-          <WorkspaceSummaryCards
-            summary={
-              workspaceSummary ?? {
-                signInsLast30Days: 0,
-                activeClients: 0,
-                neverSignedInTotal: 0,
-              }
-            }
+        ) : workspaceSummary ? (
+          <WorkspaceSummaryCards summary={workspaceSummary} />
+        ) : cards?.summary ? (
+          <AccessLogSummaryCards
+            summary={cards.summary}
+            usersSlug={usersSlug}
+            formatWhen={(value) => dateFormat.format(new Date(value))}
           />
+        ) : cards?.workspaceSummary ? (
+          <WorkspaceSummaryCards summary={cards.workspaceSummary} />
+        ) : (
+          <>
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </>
         )}
       </div>
 
@@ -421,6 +439,7 @@ export function AccessLogBoard({
             >
               {t("accessLogCustomRange")}
             </button>
+            <AccessLogEventCount count={settledTotal} isLoading={loading && settledTotal !== null} />
           </div>
           {customOpen ? (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e8e0d8] bg-[#faf8f6] p-3">
@@ -465,41 +484,16 @@ export function AccessLogBoard({
               </button>
             </div>
           ) : null}
-          <div className="flex min-h-7 flex-wrap items-center gap-2">
-            {data && !loading ? (
-              <p className="text-sm text-muted-foreground">{t("accessLogEventCount", { count: data.total })}</p>
-            ) : null}
-            {chips.map((chip) => (
-              <button
-                key={chip.key}
-                type="button"
-                onClick={chip.onRemove}
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-primary/25 bg-[#fff1e6] px-2 text-xs font-medium text-[#9a3412]"
-              >
-                {chip.label}
-                <span aria-hidden="true">×</span>
-              </button>
-            ))}
-            {hasNonDefaultFilters ? (
-              <button type="button" className="text-sm font-medium text-primary" onClick={clearFilters}>
-                {t("accessLogClear")}
-              </button>
-            ) : null}
-          </div>
+          <LogStatusBar chips={chips} showClear={hasNonDefaultFilters} onClear={clearFilters} />
         </div>
 
         <div className="relative min-h-[32.5rem] overflow-auto">
-          {data && !waitingForThisTab && !loading && data.events.length === 0 ? (
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-4 text-center text-sm text-muted-foreground">
+          {data && dataAudience === audience && !loading && data.events.length === 0 ? (
+            <div className="absolute inset-0 z-10 flex items-center justify-center px-4 text-center text-sm text-muted-foreground">
               <p>{t("accessLogEmpty", { period: periodPhrase })}</p>
-              {hasNonDefaultFilters ? (
-                <button type="button" className="mt-2 font-medium text-primary" onClick={clearFilters}>
-                  {t("accessLogClear")}
-                </button>
-              ) : null}
             </div>
           ) : null}
-          <div className={cn("grid gap-3 p-4 md:hidden", loading && data && !waitingForThisTab && "opacity-50")}>
+          <div className={cn("grid gap-3 p-4 md:hidden", loading && data && "opacity-50")}>
             {showSkeleton
               ? Array.from({ length: 8 }, (_, index) => (
                   <div key={index} className="skeleton-shimmer h-24 rounded-xl" />
@@ -545,7 +539,7 @@ export function AccessLogBoard({
                 ) : null}
               </tr>
             </thead>
-            <tbody className={cn(loading && data && !waitingForThisTab && "opacity-50")}>
+            <tbody className={cn(loading && data && "opacity-50")}>
               {showSkeleton ? (
                 <TableSkeleton rows={8} columns={showClientColumn ? 5 : 4} />
               ) : error ? (

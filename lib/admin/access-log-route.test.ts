@@ -59,7 +59,7 @@ describe("access log APIs", () => {
     mocks.listAccessEvents.mockResolvedValue({ events: [], page: 1, pageSize: 50, total: 0, summary: null })
 
     const response = await getClientLog(
-      new Request("http://localhost/api/admin/organizations/client-a/access-log"),
+      new Request("http://localhost/api/admin/organizations/client-a/access-log?summary=1"),
       { params: Promise.resolve({ slug: "client-a" }) }
     )
 

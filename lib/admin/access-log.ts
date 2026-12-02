@@ -70,6 +70,7 @@ export type ParsedAccessLogQuery = {
   from: string | null
   to: string | null
   format: "json" | "csv"
+  includeSummary: boolean
 }
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/
@@ -101,6 +102,7 @@ export function parseAccessLogQuery(params: URLSearchParams): ParsedAccessLogQue
     from,
     to,
     format: params.get("format") === "csv" ? "csv" : "json",
+    includeSummary: params.get("summary") === "1",
   }
 }
 

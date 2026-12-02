@@ -249,6 +249,7 @@ export const en: Messages = {
   accessLogPeriod7: "the last 7 days",
   accessLogPeriod30: "the last 30 days",
   accessLogPeriodAll: "this period",
+  accessLogPeriodRange: "this date range",
   accessLogEventCount: "{count} events",
   accessLogCustomRange: "Custom range",
   accessLogFilterPerson: "Filter by this person",

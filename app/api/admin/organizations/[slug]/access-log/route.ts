@@ -29,7 +29,7 @@ export async function GET(request: Request, context: RouteContext) {
       from: parsed.from,
       to: parsed.to,
       organizationId: organization.id,
-      includeSummary: parsed.format === "json",
+      includeSummary: parsed.format === "json" && parsed.includeSummary,
       includeWorkspaceSummary: false,
       exportAll: parsed.format === "csv",
     })

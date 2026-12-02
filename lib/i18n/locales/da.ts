@@ -248,6 +248,7 @@ const daMessages = {
   accessLogPeriod7: "de seneste 7 dage",
   accessLogPeriod30: "de seneste 30 dage",
   accessLogPeriodAll: "i denne periode",
+  accessLogPeriodRange: "dette datointerval",
   accessLogEventCount: "{count} hændelser",
   accessLogCustomRange: "Valgt periode",
   accessLogFilterPerson: "Filtrér efter denne person",
