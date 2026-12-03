@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { ExternalLinkIcon, ImageOffIcon, Loader2Icon } from "lucide-react"
 
@@ -8,6 +8,7 @@ import { adminOutlineButtonClass } from "@/components/admin/admin-ui-styles"
 import { ModalShell } from "@/components/admin/ModalShell"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { Button } from "@/components/ui/button"
+import { clientApiFetch } from "@/lib/data/client-api-fetch"
 import { cn } from "cn"
 
 type DialogProps = {
@@ -18,13 +19,42 @@ type DialogProps = {
 }
 
 /**
- * Shows an image link in a popup on the current page. If the link is not an image the browser
- * can display (for example a web page), the popup says so and offers to open it in a new tab.
+ * Shows an image link in a popup on the current page. Some links are pages that contain the
+ * picture (Lykke's photo links). Those are resolved to the picture before giving up.
  * Rendered in a portal so tables and scroll areas never clip it or start a pan underneath.
  */
 export function ImageLinkPreviewDialog({ url, title, onClose }: DialogProps) {
   const { t } = useLanguage()
-  const [status, setStatus] = useState<"loading" | "loaded" | "error">("loading")
+  const [phase, setPhase] = useState<"direct" | "resolving" | "embedded" | "error">("direct")
+  const [embeddedUrl, setEmbeddedUrl] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  const displayUrl = phase === "embedded" && embeddedUrl ? embeddedUrl : url
+
+  useEffect(() => {
+    if (phase !== "resolving") return
+    let cancelled = false
+    void clientApiFetch(`/api/lead-sheet/image-preview?url=${encodeURIComponent(url)}`)
+      .then(async (response) => {
+        const data = (await response.json()) as { src?: unknown }
+        return typeof data.src === "string" ? data.src : null
+      })
+      .then((src) => {
+        if (cancelled) return
+        if (src && src !== url) {
+          setEmbeddedUrl(src)
+          setLoaded(false)
+          setPhase("embedded")
+          return
+        }
+        setPhase("error")
+      })
+      .catch(() => {
+        if (!cancelled) setPhase("error")
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [phase, url])
 
   if (typeof document === "undefined") return null
 
@@ -55,32 +85,36 @@ export function ImageLinkPreviewDialog({ url, title, onClose }: DialogProps) {
       }
     >
       <div className="relative flex min-h-48 items-center justify-center rounded-xl border border-[#e0d7cc] bg-white p-2">
-        {status === "loading" ? (
+        {phase !== "error" && !loaded ? (
           <Loader2Icon
             className="absolute size-6 animate-spin text-muted-foreground"
             aria-label={t("leadSheetSaveSaving")}
           />
         ) : null}
-        {status === "error" ? (
+        {phase === "error" ? (
           <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
             <ImageOffIcon className="size-8 text-muted-foreground" aria-hidden />
             <p className="max-w-sm text-sm text-muted-foreground">
               {t("leadSheetImagePreviewError")}
             </p>
           </div>
-        ) : (
+        ) : phase === "resolving" ? null : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={url}
+            key={displayUrl}
+            src={displayUrl}
             alt={title?.trim() || ""}
             referrerPolicy="no-referrer"
             decoding="async"
             className={cn(
               "max-h-[65vh] w-auto max-w-full rounded-lg object-contain",
-              status === "loading" && "opacity-0"
+              !loaded && "opacity-0"
             )}
-            onLoad={() => setStatus("loaded")}
-            onError={() => setStatus("error")}
+            onLoad={() => setLoaded(true)}
+            onError={() => {
+              if (phase === "direct") setPhase("resolving")
+              else setPhase("error")
+            }}
           />
         )}
       </div>
