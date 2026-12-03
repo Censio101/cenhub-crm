@@ -2,10 +2,12 @@ import { NextResponse } from "next/server"
 
 import { adminErrorResponse, requireCensioAdmin } from "@/lib/auth/require-censio-admin"
 import {
+  ensureNotesColumnOnTemplate,
   getLeadSheetTemplateById,
   listClientsUsingTemplate,
   setTemplateCategoryIds,
 } from "@/lib/db/lead-sheet-repository"
+import { templateHasNotesLikeColumn } from "@/lib/lead-sheet/ensure-notes-column"
 import { isValidFormStepsTotal } from "@/lib/lead-sheet/form-steps"
 import { createAdminClient } from "@/lib/supabase/admin"
 
@@ -16,13 +18,16 @@ export async function GET(_request: Request, context: Ctx) {
     await requireCensioAdmin()
     const { id } = await context.params
     const supabase = createAdminClient()
-    const [template, clients] = await Promise.all([
+    const [loaded, clients] = await Promise.all([
       getLeadSheetTemplateById(supabase, id),
       listClientsUsingTemplate(supabase, id),
     ])
-    if (!template) {
+    if (!loaded) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
     }
+    const template = templateHasNotesLikeColumn(loaded)
+      ? loaded
+      : ((await ensureNotesColumnOnTemplate(supabase, id)) ?? loaded)
     // `usage` lists the clients whose sheet (and webhook payload) this template drives.
     return NextResponse.json({ ...template, usage: { clients } })
   } catch (error) {

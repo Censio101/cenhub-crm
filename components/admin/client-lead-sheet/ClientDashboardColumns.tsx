@@ -7,6 +7,7 @@ import { adminIconBoxClass, adminSectionCardClass } from "@/components/admin/adm
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { columnVisibility, columnVisibilityKey } from "@/lib/lead-sheet/client-visibility"
 import { columnDisplayLabel } from "@/lib/lead-sheet/column-display-label"
+import { activeSheetColumns } from "@/lib/lead-sheet/form-steps"
 import type { ResolvedLeadSheetConfig } from "@/lib/lead-sheet/types"
 import { useAsyncEffect } from "@/lib/react/use-async-effect"
 import { cn } from "cn"
@@ -84,7 +85,7 @@ export function ClientDashboardColumns({ slug, sheetKey, onError }: Props) {
 
   const rows = useMemo(
     () =>
-      (resolved?.columns ?? []).map((column) => ({
+      (resolved ? activeSheetColumns(resolved) : []).map((column) => ({
         column,
         key: columnVisibilityKey(column),
         label: columnDisplayLabel(column, t),

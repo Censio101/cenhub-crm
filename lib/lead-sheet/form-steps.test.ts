@@ -68,19 +68,25 @@ describe("form steps", () => {
     expect(formProgressText(null, 8)).toBe("")
   })
 
-  it("shows the Form steps column only when its own switch is on, or a total is already saved", () => {
+  it("shows the Form steps column only when its own switch is on", () => {
     const hasColumn = (columns: { kind: string; builtinKey?: string }[]) =>
       columns.some((c) => c.kind === "builtin" && c.builtinKey === "formProgress")
     expect(hasColumn(buildDefaultLeadSheetConfig().columns)).toBe(true)
     expect(sheetShowsStepsColumn(sheet(null))).toBe(false)
     expect(hasColumn(activeSheetColumns(sheet(null)))).toBe(false)
-    expect(hasColumn(activeSheetColumns(sheet(8)))).toBe(true)
-    expect(hasColumn(activeSheetColumns(sheet(null, { column: true })))).toBe(true)
-    // Partial steps alone does not add the column.
+    expect(hasColumn(activeSheetColumns(sheet(8)))).toBe(false)
+    expect(hasColumn(activeSheetColumns(sheet(8, { column: true })))).toBe(true)
+    expect(hasColumn(activeSheetColumns(sheet(null, { column: true })))).toBe(false)
+    // Partial steps alone does not add the column. Both switches do, even with no step number.
     expect(hasColumn(activeSheetColumns(sheet(null, { partial: true })))).toBe(false)
+    expect(hasColumn(activeSheetColumns(sheet(null, { partial: true, column: true })))).toBe(true)
     expect(hasColumn(visibleColumnsForClient(sheet(null), []).columns)).toBe(false)
-    expect(hasColumn(visibleColumnsForClient(sheet(8), []).columns)).toBe(true)
-    expect(hasColumn(visibleColumnsForClient(sheet(null, { column: true }), []).columns)).toBe(true)
+    expect(hasColumn(visibleColumnsForClient(sheet(8), []).columns)).toBe(false)
+    expect(hasColumn(visibleColumnsForClient(sheet(8, { column: true }), []).columns)).toBe(true)
+    expect(
+      hasColumn(visibleColumnsForClient(sheet(8, { column: true }), ["builtin:formProgress"]).columns)
+    ).toBe(false)
+    expect(hasColumn(visibleColumnsForClient(sheet(null, { column: true }), []).columns)).toBe(false)
   })
 
   it("partial steps and the column are separate switches", () => {
@@ -90,7 +96,8 @@ describe("form steps", () => {
     expect(sheetHasPartialSteps(sheet(null, { column: true }))).toBe(false)
     // A saved total means both are on.
     expect(sheetHasPartialSteps(sheet(8))).toBe(true)
-    expect(sheetShowsStepsColumn(sheet(8))).toBe(true)
+    expect(sheetShowsStepsColumn(sheet(8))).toBe(false)
+    expect(sheetShowsStepsColumn(sheet(8, { column: true }))).toBe(true)
   })
 
   it("offers the partial steps webhook fields with partial steps, even when the column is hidden", () => {

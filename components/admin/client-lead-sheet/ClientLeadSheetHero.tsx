@@ -10,6 +10,7 @@ import {
 import { LeadSheetColumnStrip } from "@/components/admin/client-lead-sheet/LeadSheetColumnStrip"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { Button } from "@/components/ui/button"
+import { activeSheetColumns } from "@/lib/lead-sheet/form-steps"
 import type { ResolvedLeadSheetConfig } from "@/lib/lead-sheet/types"
 import { cn } from "cn"
 
@@ -23,7 +24,8 @@ type Props = {
 /** What this client is on right now: the sheet's name, its kind and its columns. */
 export function ClientLeadSheetHero({ resolved, isClientOwned, onChange }: Props) {
   const { t } = useLanguage()
-  const { template, columns } = resolved
+  const { template } = resolved
+  const columns = activeSheetColumns(resolved)
   const KindIcon = isClientOwned ? UserIcon : LayersIcon
 
   return (

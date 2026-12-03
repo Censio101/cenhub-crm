@@ -1,4 +1,5 @@
 import { activeSheetColumns } from "@/lib/lead-sheet/form-steps"
+import { shouldUseNotesTextareaField } from "@/lib/lead-sheet/notes-field"
 import {
   isLockedBuiltinKey,
   type LeadSheetTemplateColumn,
@@ -14,7 +15,8 @@ export function columnVisibilityKey(column: LeadSheetTemplateColumn): string {
 
 /** Locked columns are always in a template and always shown to the client. */
 export function isColumnLocked(column: LeadSheetTemplateColumn): boolean {
-  return column.kind === "builtin" && isLockedBuiltinKey(column.builtinKey)
+  if (column.kind === "builtin") return isLockedBuiltinKey(column.builtinKey)
+  return shouldUseNotesTextareaField(column.customField.label, column.customField.fieldKey)
 }
 
 /** Why a column is (or is not) hidden from the client dashboard. */

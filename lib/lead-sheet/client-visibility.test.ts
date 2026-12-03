@@ -44,6 +44,7 @@ const config: ResolvedLeadSheetConfig = {
     builtin("city"),
     custom("budget"),
     custom("notes", true),
+    builtin("formProgress"),
   ],
 }
 
@@ -52,12 +53,12 @@ describe("visibleColumnsForClient", () => {
     const visible = visibleColumnsForClient(config, ["builtin:email"]).columns
     expect(
       visible.map((c) => (c.kind === "builtin" ? c.builtinKey : c.customField.fieldKey))
-    ).toEqual(["fullName", "email", "city", "budget"])
+    ).toEqual(["fullName", "email", "city", "budget", "notes"])
   })
 
   it("hides columns the template hides and columns the client hides", () => {
     const visible = visibleColumnsForClient(config, ["builtin:city", "custom:budget"]).columns
-    expect(visible.map((c) => c.id)).toEqual(["b-fullName", "b-email"])
+    expect(visible.map((c) => c.id)).toEqual(["b-fullName", "b-email", "c-notes"])
   })
 })
 
@@ -82,10 +83,7 @@ describe("columnVisibility", () => {
 
 describe("hiddenCustomFieldKeys", () => {
   it("lists hidden custom fields only", () => {
-    expect(hiddenCustomFieldKeys(config, ["custom:budget", "builtin:city"])).toEqual([
-      "budget",
-      "notes",
-    ])
+    expect(hiddenCustomFieldKeys(config, ["custom:budget", "builtin:city"])).toEqual(["budget"])
   })
 })
 
@@ -93,10 +91,10 @@ describe("sanitizeClientHiddenKeys", () => {
   it("drops locked, unknown, duplicate and non-string entries", () => {
     expect(
       sanitizeClientHiddenKeys(
-        ["builtin:email", "builtin:city", "builtin:city", "custom:nope", 4, "custom:budget"],
+        ["builtin:email", "builtin:city", "builtin:city", "builtin:formProgress", "custom:nope", 4, "custom:budget"],
         config
       )
-    ).toEqual(["builtin:city", "custom:budget"])
+    ).toEqual(["builtin:city", "builtin:formProgress", "custom:budget"])
   })
 })
 
@@ -106,5 +104,7 @@ describe("locked columns", () => {
       expect(columnVisibility(builtin(key, true), ["builtin:" + key]).locked).toBe(true)
     }
     expect(columnVisibility(builtin("metaAdId"), []).locked).toBe(false)
+    expect(columnVisibility(custom("notes", true), ["custom:notes"]).locked).toBe(true)
+    expect(columnVisibility(custom("notes", true), ["custom:notes"]).hidden).toBe(false)
   })
 })

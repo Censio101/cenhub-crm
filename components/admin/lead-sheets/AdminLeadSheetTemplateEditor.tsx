@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Suspense, useMemo, useRef, useState } from "react"
+import { Suspense, useEffect, useMemo, useState } from "react"
 import {
   DndContext,
   closestCenter,
@@ -79,6 +79,59 @@ async function readJson(res: Response): Promise<Record<string, unknown>> {
   }
 }
 
+function columnStamp(columns: ResolvedLeadSheetConfig["columns"]) {
+  return columns
+    .map((col) => {
+      const formatted = col.kind === "custom" && col.formattedView ? "1" : "0"
+      return `${col.id}:${col.hiddenForClient ? "1" : "0"}:${formatted}`
+    })
+    .join("|")
+}
+
+/** Keeps unsaved order, hide, and formatted-view edits, and inserts columns the server just added. */
+function overlayLocalColumnEdits(
+  localColumns: ResolvedLeadSheetConfig["columns"],
+  serverColumns: ResolvedLeadSheetConfig["columns"],
+  baselineColumns: ResolvedLeadSheetConfig["columns"]
+) {
+  const baselineIds = new Set(baselineColumns.map((col) => col.id))
+  const localIds = new Set(localColumns.map((col) => col.id))
+  const serverById = new Map(serverColumns.map((col) => [col.id, col]))
+  const result: ResolvedLeadSheetConfig["columns"] = []
+  for (const col of localColumns) {
+    const server = serverById.get(col.id)
+    if (!server) continue
+    if (col.kind === "custom" && server.kind === "custom") {
+      result.push({ ...server, hiddenForClient: col.hiddenForClient, formattedView: col.formattedView })
+    } else {
+      result.push({ ...server, hiddenForClient: col.hiddenForClient })
+    }
+  }
+  for (const serverCol of serverColumns) {
+    if (localIds.has(serverCol.id) || baselineIds.has(serverCol.id)) continue
+    const index = serverColumns.findIndex((col) => col.id === serverCol.id)
+    let insertAt = result.length
+    for (let i = index - 1; i >= 0; i--) {
+      const at = result.findIndex((col) => col.id === serverColumns[i]?.id)
+      if (at >= 0) {
+        insertAt = at + 1
+        break
+      }
+    }
+    if (insertAt === result.length) {
+      for (let i = index + 1; i < serverColumns.length; i++) {
+        const at = result.findIndex((col) => col.id === serverColumns[i]?.id)
+        if (at >= 0) {
+          insertAt = at
+          break
+        }
+      }
+    }
+    result.splice(insertAt, 0, serverCol)
+  }
+  return result
+}
+
 function EditorContent({
   templateId,
   initial,
@@ -90,6 +143,7 @@ function EditorContent({
 }: Props) {
   const { t } = useLanguage()
   const [config, setConfig] = useState(initial)
+  const [baseline, setBaseline] = useState(initial)
   const sharedClients = config.template.organizationId ? undefined : usageClients
   const [detailsOpen, setDetailsOpen] = useState(false)
   const isSystemDefault = config.template.isSystemDefault
@@ -100,25 +154,19 @@ function EditorContent({
   const [removeTarget, setRemoveTarget] = useState<LeadSheetColumn | null>(null)
   /** Column ids with a request in flight — only those rows are disabled. */
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
-  /** Counts in-flight reorder requests so late responses don't undo a newer drag. */
-  const orderRequestSeq = useRef(0)
-  const pendingOrders = useRef(0)
-
+  const [savingColumns, setSavingColumns] = useState(false)
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
 
-  // The "Form steps" column only appears while the Partial steps setting is on.
+  // The Form steps column is listed only while its own switch is on.
   const listedColumns = useMemo(() => activeSheetColumns(config), [config])
+  const columnsDirty = columnStamp(config.columns) !== columnStamp(baseline.columns)
   const columnIds = useMemo(() => config.columns.map((c) => c.id), [config.columns])
   const listedColumnIds = useMemo(() => listedColumns.map((c) => c.id), [listedColumns])
   const usedBuiltinKeys = useMemo(
     () => new Set(config.columns.flatMap((c) => (c.kind === "builtin" ? [c.builtinKey] : []))),
-    [config.columns]
-  )
-  const usedCustomFieldIds = useMemo(
-    () => new Set(config.columns.flatMap((c) => (c.kind === "custom" ? [c.customField.id] : []))),
     [config.columns]
   )
 
@@ -137,19 +185,18 @@ function EditorContent({
     })
   }
 
-  /** Applies a server response, keeping the local order while a drag is still saving. */
+  /** Applies a server response, keeping unsaved column edits on screen. */
   function applyServerConfig(data: ResolvedLeadSheetConfig) {
-    if (pendingOrders.current === 0) {
+    if (!columnsDirty) {
       setConfig(data)
+      setBaseline(data)
       return
     }
-    setConfig((prev) => {
-      const position = new Map(prev.columns.map((c, i) => [c.id, i]))
-      const columns = [...data.columns].sort(
-        (a, b) => (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity)
-      )
-      return { ...data, columns }
-    })
+    setBaseline(data)
+    setConfig((prev) => ({
+      ...data,
+      columns: overlayLocalColumnEdits(prev.columns, data.columns, baseline.columns),
+    }))
   }
 
   async function patchTemplate(body: Record<string, unknown>) {
@@ -199,24 +246,14 @@ function EditorContent({
     }
   }
 
-  /** Shows or hides a column on the client dashboard for everyone on this template. */
-  async function toggleHidden(col: LeadSheetColumn) {
-    setRowBusy(col.id, true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/admin/lead-sheet-templates/${templateId}/columns/${col.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hiddenForClient: !col.hiddenForClient }),
-      })
-      const data = await readJson(res)
-      if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Failed")
-      applyServerConfig(data as unknown as ResolvedLeadSheetConfig)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("leadSheetsLoadError"))
-    } finally {
-      setRowBusy(col.id, false)
-    }
+  /** Shows or hides a column on the client dashboard. Saved with the column Save button. */
+  function toggleHidden(col: LeadSheetColumn) {
+    setConfig((prev) => ({
+      ...prev,
+      columns: prev.columns.map((item) =>
+        item.id === col.id ? { ...item, hiddenForClient: !item.hiddenForClient } : item
+      ),
+    }))
   }
 
   async function setServiceIdsEditor(
@@ -243,50 +280,14 @@ function EditorContent({
     }
   }
 
-  /** Switches the formatted list view on or off for one multi-line text column. */
-  async function setFormattedView(col: LeadSheetColumn, enabled: boolean) {
-    setRowBusy(col.id, true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/admin/lead-sheet-templates/${templateId}/columns/${col.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ formattedView: enabled }),
-      })
-      const data = await readJson(res)
-      if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Failed")
-      applyServerConfig(data as unknown as ResolvedLeadSheetConfig)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("leadSheetsLoadError"))
-    } finally {
-      setRowBusy(col.id, false)
-    }
-  }
-
-  /** Optimistic: the list already shows the new order; revert if the save fails. */
-  async function saveOrder(previous: ResolvedLeadSheetConfig["columns"], nextIds: string[]) {
-    const seq = ++orderRequestSeq.current
-    pendingOrders.current += 1
-    try {
-      const res = await fetch(`/api/admin/lead-sheet-templates/${templateId}/columns`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderedColumnIds: nextIds }),
-      })
-      const data = await readJson(res)
-      if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Failed")
-      // If a newer drag is still saving, its response is the authoritative one.
-      if (seq === orderRequestSeq.current) {
-        setConfig(data as unknown as ResolvedLeadSheetConfig)
-      }
-    } catch (e) {
-      if (seq === orderRequestSeq.current) {
-        setConfig((prev) => ({ ...prev, columns: previous }))
-      }
-      setError(e instanceof Error ? e.message : t("leadSheetsLoadError"))
-    } finally {
-      pendingOrders.current -= 1
-    }
+  /** Switches the formatted list view on or off. Saved with the column Save button. */
+  function setFormattedView(col: LeadSheetColumn, enabled: boolean) {
+    setConfig((prev) => ({
+      ...prev,
+      columns: prev.columns.map((item) =>
+        item.id === col.id && item.kind === "custom" ? { ...item, formattedView: enabled } : item
+      ),
+    }))
   }
 
   function onDragEnd(event: DragEndEvent) {
@@ -298,20 +299,75 @@ function EditorContent({
     const previous = config.columns
     const nextColumns = arrayMove(previous, oldIndex, newIndex)
     setConfig({ ...config, columns: nextColumns })
-    void saveOrder(
-      previous,
-      nextColumns.map((c) => c.id)
-    )
   }
 
-  /** Shared templates: pick fields from the library (create fields under Lead sheets → Fields). */
-  const allowInlineFieldCreate =
-    embeddedInClientSettings || Boolean(config.template.organizationId) || isSystemDefault
-  /** Client settings column tab: create custom fields in place — no library step. */
+  async function saveColumnEdits() {
+    if (savingColumns || !columnsDirty) return
+    setSavingColumns(true)
+    setError(null)
+    try {
+      const removed = baseline.columns.filter((col) => !config.columns.some((item) => item.id === col.id))
+      for (const col of removed) {
+        const res = await fetch(`/api/admin/lead-sheet-templates/${templateId}/columns/${col.id}`, {
+          method: "DELETE",
+        })
+        const data = await readJson(res)
+        if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Failed")
+      }
+      for (const col of config.columns) {
+        const prev = baseline.columns.find((item) => item.id === col.id)
+        if (!prev) continue
+        if (Boolean(prev.hiddenForClient) !== Boolean(col.hiddenForClient)) {
+          const res = await fetch(`/api/admin/lead-sheet-templates/${templateId}/columns/${col.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ hiddenForClient: Boolean(col.hiddenForClient) }),
+          })
+          const data = await readJson(res)
+          if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Failed")
+        }
+        if (
+          prev.kind === "custom" &&
+          col.kind === "custom" &&
+          Boolean(prev.formattedView) !== Boolean(col.formattedView)
+        ) {
+          const res = await fetch(`/api/admin/lead-sheet-templates/${templateId}/columns/${col.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ formattedView: col.formattedView === true }),
+          })
+          const data = await readJson(res)
+          if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Failed")
+        }
+      }
+      const res = await fetch(`/api/admin/lead-sheet-templates/${templateId}/columns`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderedColumnIds: config.columns.map((col) => col.id) }),
+      })
+      const data = await readJson(res)
+      if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Failed")
+      const next = data as unknown as ResolvedLeadSheetConfig
+      setConfig(next)
+      setBaseline(next)
+      invalidateLeadSheetsTemplatesCache()
+      setNotice(t("leadSheetsColumnsSaved"))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("leadSheetsLoadError"))
+    } finally {
+      setSavingColumns(false)
+    }
+  }
+
+  /** Client settings column tab: the new-field form only. Templates also offer unused standard columns. */
   const clientInlineCreateOnly = embeddedInClientSettings
 
   /** Returns an error message for the dialog, or `null` when the field was added. */
-  async function addFieldAfter(afterColumnId: string, field: FieldRef): Promise<string | null> {
+  async function addFieldAfter(
+    afterColumnId: string,
+    field: FieldRef,
+    noticeKey: "leadSheetsFieldAdded" | "leadSheetsFieldReused" = "leadSheetsFieldAdded"
+  ): Promise<string | null> {
     try {
       const res = await fetch(`/api/admin/lead-sheet-templates/${templateId}/columns`, {
         method: "POST",
@@ -322,7 +378,7 @@ function EditorContent({
       if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Failed")
       applyServerConfig(data as unknown as ResolvedLeadSheetConfig)
       setAddAfterId(null)
-      setNotice(t("leadSheetsFieldAdded"))
+      setNotice(t(noticeKey))
       return null
     } catch (e) {
       return e instanceof Error ? e.message : t("leadSheetsLoadError")
@@ -353,7 +409,8 @@ function EditorContent({
     if (alreadyOnSheet) {
       return t("leadSheetsFieldAlreadyOnTemplate")
     }
-    return addFieldAfter(afterColumnId, { customFieldId: field.id })
+    // The existing field keeps its type, options, and label. Only this template gains the column.
+    return addFieldAfter(afterColumnId, { customFieldId: field.id }, "leadSheetsFieldReused")
   }
 
   async function createFieldAndAdd(
@@ -386,28 +443,52 @@ function EditorContent({
     }
   }
 
-  async function confirmRemove() {
+  function confirmRemove() {
     const target = removeTarget
     if (!target) return
-    setRowBusy(target.id, true)
-    try {
-      const res = await fetch(
-        `/api/admin/lead-sheet-templates/${templateId}/columns/${target.id}`,
-        {
-          method: "DELETE",
-        }
-      )
-      const data = await readJson(res)
-      if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Failed")
-      applyServerConfig(data as unknown as ResolvedLeadSheetConfig)
-      setNotice(t("leadSheetsColumnRemoved"))
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("leadSheetsLoadError"))
-    } finally {
-      setRowBusy(target.id, false)
-      setRemoveTarget(null)
-    }
+    setConfig((prev) => ({ ...prev, columns: prev.columns.filter((col) => col.id !== target.id) }))
+    setRemoveTarget(null)
   }
+
+  useEffect(() => {
+    if (!columnsDirty) return
+    const onLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+    }
+    const onClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return
+      }
+      const anchor = (event.target as Element | null)?.closest?.("a")
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return
+      const href = anchor.getAttribute("href")
+      if (!href || href.startsWith("#")) return
+      const next = new URL(anchor.href, window.location.href)
+      if (
+        next.origin === window.location.origin &&
+        next.pathname === window.location.pathname &&
+        next.search === window.location.search
+      ) {
+        return
+      }
+      if (window.confirm(t("leadSheetsUnsavedColumns"))) return
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    window.addEventListener("beforeunload", onLeave)
+    document.addEventListener("click", onClick, true)
+    return () => {
+      window.removeEventListener("beforeunload", onLeave)
+      document.removeEventListener("click", onClick, true)
+    }
+  }, [columnsDirty, t])
 
   function canRemoveColumn(col: LeadSheetColumn) {
     return !isColumnLocked(col)
@@ -508,6 +589,12 @@ function EditorContent({
               <span className="rounded-full bg-[#f3ebe3] px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
                 {listedColumns.length}
               </span>
+              {columnsDirty ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-950">
+                  <span className="size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                  {t("leadSheetsUnsavedBadge")}
+                </span>
+              ) : null}
             </h2>
             <p className="text-xs text-muted-foreground">
               {columnSearch.trim()
@@ -561,6 +648,27 @@ function EditorContent({
             </DndContext>
           )}
         </div>
+
+        <div className="flex flex-col gap-3 rounded-2xl border border-[#e8e0d8] bg-[#faf8f6] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-h-5 text-[13px]" role="status">
+            {columnsDirty ? (
+              <span className="inline-flex items-center gap-2 font-medium text-amber-900">
+                <span className="size-2 rounded-full bg-amber-500" aria-hidden="true" />
+                {t("leadSheetsUnsavedColumnsHint")}
+              </span>
+            ) : (
+              <span className="text-muted-foreground">{t("leadSheetsColumnsInSync")}</span>
+            )}
+          </p>
+          <button
+            type="button"
+            className="h-9 shrink-0 rounded-xl bg-primary px-4 text-sm font-medium text-white disabled:opacity-50"
+            disabled={!columnsDirty || savingColumns}
+            onClick={() => void saveColumnEdits()}
+          >
+            {t("leadSheetsSaveColumns")}
+          </button>
+        </div>
       </section>
 
       {detailsOpen ? (
@@ -579,9 +687,8 @@ function EditorContent({
       {addAfterColumn ? (
         <AddFieldToTemplateDialog
           usedBuiltinKeys={usedBuiltinKeys}
-          usedCustomFieldIds={usedCustomFieldIds}
-          allowInlineCreate={allowInlineFieldCreate}
           createOnly={clientInlineCreateOnly}
+          includeUnusedBuiltins={!clientInlineCreateOnly}
           sharedNote={
             sharedClients && sharedClients.length > 0
               ? t("leadSheetsSharedAddNote").replace(

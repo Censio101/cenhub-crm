@@ -60,12 +60,14 @@ export function sheetHasPartialSteps(config: StepsTemplate): boolean {
 }
 
 /**
- * True when the Form steps column is shown on the sheet. Separate from partial steps. A saved
- * step total also counts, so clients who already set a number keep the column.
+ * True when the Form steps column is shown on the sheet. The column follows its own switch,
+ * and that switch only applies once partial steps is on. A saved step total does not show it.
  */
 export function sheetShowsStepsColumn(config: StepsTemplate): boolean {
   if (!config) return false
-  return config.template.formStepsColumn === true || isValidFormStepsTotal(config.template.formStepsTotal)
+  // The column follows the Form steps switch, which is only meaningful once partial steps is on.
+  if (!sheetHasPartialSteps(config)) return false
+  return config.template.formStepsColumn === true
 }
 
 /**

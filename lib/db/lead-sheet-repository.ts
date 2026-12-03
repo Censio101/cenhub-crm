@@ -102,11 +102,10 @@ function mapTemplateSummary(
     sourceTemplateId: row.source_template_id,
     subcategoryIds,
     categoryIds,
-    // A saved step total always means both are on, so older templates keep working.
+    // A saved step total keeps partial steps on. The column follows its own switch.
     formPartialSteps:
       row.form_partial_steps === true || parseFormStepsTotal(row.form_steps_total) !== null,
-    formStepsColumn:
-      row.form_steps_column === true || parseFormStepsTotal(row.form_steps_total) !== null,
+    formStepsColumn: row.form_steps_column === true,
     formStepsTotal: parseFormStepsTotal(row.form_steps_total),
   }
 }
@@ -216,7 +215,9 @@ export async function resolveLeadSheetForOrganization(
   }
   if (!templateId) return null
 
-  return getLeadSheetTemplateById(supabase, templateId)
+  const config = await getLeadSheetTemplateById(supabase, templateId)
+  if (!config || templateHasNotesLikeColumn(config)) return config
+  return ensureNotesColumnOnTemplate(supabase, templateId)
 }
 
 export async function getLeadSheetTemplateById(
@@ -589,7 +590,7 @@ export async function removeColumnFromTemplate(
   const config = await requireTemplate(supabase, templateId)
   const col = config.columns.find((c) => c.id === columnId)
   if (!col) throw new Error("Column not found")
-  if (col.kind === "builtin" && isLockedBuiltinKey(col.builtinKey)) {
+  if (isColumnLocked(col)) {
     throw new TemplateEditError("This field is required in every template")
   }
 
@@ -618,7 +619,7 @@ export async function setTemplateColumnHidden(
   const config = await requireTemplate(supabase, templateId)
   const col = config.columns.find((c) => c.id === columnId)
   if (!col) throw new Error("Column not found")
-  if (hidden && col.kind === "builtin" && isLockedBuiltinKey(col.builtinKey)) {
+  if (hidden && isColumnLocked(col)) {
     throw new TemplateEditError("This field is always shown to the client")
   }
 
@@ -1084,7 +1085,7 @@ export async function createEmptyTemplate(
     })
   }
 
-  const created = await getLeadSheetTemplateById(supabase, templateId)
+  const created = await ensureNotesColumnOnTemplate(supabase, templateId)
   if (!created) throw new Error("Create failed")
   return created
 }

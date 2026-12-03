@@ -19,11 +19,14 @@ function Switch({
   checked,
   label,
   disabled,
+  pending,
   onToggle,
 }: {
   checked: boolean
   label: string
   disabled?: boolean
+  /** A save is in flight. The switch already moved; this only blocks a second click. */
+  pending?: boolean
   onToggle: () => void
 }) {
   return (
@@ -32,10 +35,15 @@ function Switch({
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      aria-busy={pending || undefined}
       disabled={disabled}
-      onClick={onToggle}
+      onClick={() => {
+        if (disabled || pending) return
+        onToggle()
+      }}
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        "relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        disabled ? "cursor-not-allowed opacity-50" : pending ? "cursor-progress" : "cursor-pointer",
         checked ? "bg-emerald-600" : "bg-[#d3c3b2]"
       )}
     >
@@ -53,9 +61,8 @@ function Switch({
  * Two separate switches on a lead sheet template.
  * - Partial steps: the form may post a lead before it is finished; later calls with the same
  *   lead id fill the same row.
- * - Steps column: whether the Form steps column is shown on the sheet. Its total is optional and
- *   only matters together with partial steps.
- * A saved total keeps both on.
+ * - Form steps: shown after partial steps is on. This is the switch that puts the Form steps
+ *   column on the sheet. The step number is optional and only appears once that switch is on.
  */
 export function PartialStepsCard({
   partialOn,
@@ -75,21 +82,31 @@ export function PartialStepsCard({
   const { t } = useLanguage()
   const [draft, setDraft] = useState(total == null ? "" : String(total))
   const [busy, setBusy] = useState(false)
+  const [optimistic, setOptimistic] = useState<PartialStepsValue | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const partialChecked = optimistic?.partial ?? partialOn
+  const columnChecked = optimistic?.column ?? columnOn
 
   const trimmed = draft.trim()
   const parsed = Number(trimmed)
   const draftValid = trimmed !== "" && isValidFormStepsTotal(parsed)
   const draftEmpty = trimmed === ""
-  const showTotal = partialOn && columnOn
+  const showTotal = partialChecked && columnChecked
   const dirty = showTotal && ((draftEmpty && total !== null) || (draftValid && parsed !== total))
 
   async function save(next: PartialStepsValue) {
     setBusy(true)
+    setOptimistic(next)
     setError(null)
-    const message = await onSave(next)
-    if (message) setError(message)
-    setBusy(false)
+    try {
+      const message = await onSave(next)
+      if (message) {
+        setError(message)
+        setOptimistic(null)
+      }
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -109,23 +126,33 @@ export function PartialStepsCard({
       <div className="mt-3 flex items-center justify-between gap-4 border-t border-[#e8e0d8] pt-3">
         <p className="text-[13px] font-medium text-foreground">{t("partialStepsEnable")}</p>
         <Switch
-          checked={partialOn}
+          checked={partialChecked}
           label={t("partialStepsEnable")}
-          disabled={disabled || busy}
+          disabled={disabled}
+          pending={busy}
           // Turning partial steps off also clears the total, which only applies to partial leads.
-          onToggle={() => void save({ partial: !partialOn, column: columnOn, total: partialOn ? null : total })}
+          onToggle={() =>
+            void save(
+              partialChecked
+                ? { partial: false, column: false, total: null }
+                : { partial: true, column: columnChecked, total }
+            )
+          }
         />
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-4 border-t border-[#e8e0d8] pt-3">
-        <p className="text-[13px] font-medium text-foreground">{t("partialStepsShowColumn")}</p>
-        <Switch
-          checked={columnOn}
-          label={t("partialStepsShowColumn")}
-          disabled={disabled || busy}
-          onToggle={() => void save({ partial: partialOn, column: !columnOn, total: null })}
-        />
-      </div>
+      {partialChecked ? (
+        <div className="mt-3 flex items-center justify-between gap-4 border-t border-[#e8e0d8] pt-3">
+          <p className="text-[13px] font-medium text-foreground">{t("partialStepsShowColumn")}</p>
+          <Switch
+            checked={columnChecked}
+            label={t("partialStepsShowColumn")}
+            disabled={disabled}
+            pending={busy}
+            onToggle={() => void save({ partial: true, column: !columnChecked, total: null })}
+          />
+        </div>
+      ) : null}
 
       {showTotal ? (
         <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-[#e8e0d8] pt-3">

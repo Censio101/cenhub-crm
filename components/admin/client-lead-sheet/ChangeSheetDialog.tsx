@@ -10,6 +10,7 @@ import {
 } from "@/components/admin/client-lead-sheet/LeadSheetColumnStrip"
 import { ModalShell } from "@/components/admin/ModalShell"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
+import { activeSheetColumns } from "@/lib/lead-sheet/form-steps"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -314,7 +315,7 @@ export function ChangeSheetDialog({ leadSheet, onClose }: Props) {
           </Select>
         </label>
       ) : config ? (
-        <LeadSheetColumnStrip columns={config.columns} />
+        <LeadSheetColumnStrip columns={activeSheetColumns(config)} />
       ) : failedId === previewId && previewId ? (
         <p className="text-sm text-red-700">{t("leadSheetsLoadError")}</p>
       ) : previewId ? (
