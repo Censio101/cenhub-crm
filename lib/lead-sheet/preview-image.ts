@@ -148,6 +148,8 @@ export async function resolvePreviewImageSource(raw: string): Promise<string | n
   const html = await readTextLimited(response, MAX_HTML_BYTES)
   const embedded = pickEmbeddedImageUrl(html)
   if (!embedded) return null
+  // The browser loads the picture. Checking it here would download the file twice.
+  if (looksLikeImagePath(new URL(embedded).pathname)) return embedded
   const check = await fetchPublic(embedded)
   if (!check?.ok) return null
   const embeddedType = check.headers.get("content-type")?.toLowerCase() ?? ""

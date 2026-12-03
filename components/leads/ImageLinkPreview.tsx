@@ -25,13 +25,12 @@ type DialogProps = {
  */
 export function ImageLinkPreviewDialog({ url, title, onClose }: DialogProps) {
   const { t } = useLanguage()
-  const [phase, setPhase] = useState<"direct" | "resolving" | "embedded" | "error">("direct")
-  const [embeddedUrl, setEmbeddedUrl] = useState<string | null>(null)
-  const [loaded, setLoaded] = useState(false)
-  const displayUrl = phase === "embedded" && embeddedUrl ? embeddedUrl : url
+  const [displayUrl, setDisplayUrl] = useState(url)
+  const [directFailed, setDirectFailed] = useState(false)
+  const [resolveDone, setResolveDone] = useState(false)
+  const [embeddedFailed, setEmbeddedFailed] = useState(false)
 
   useEffect(() => {
-    if (phase !== "resolving") return
     let cancelled = false
     void clientApiFetch(`/api/lead-sheet/image-preview?url=${encodeURIComponent(url)}`)
       .then(async (response) => {
@@ -40,21 +39,18 @@ export function ImageLinkPreviewDialog({ url, title, onClose }: DialogProps) {
       })
       .then((src) => {
         if (cancelled) return
-        if (src && src !== url) {
-          setEmbeddedUrl(src)
-          setLoaded(false)
-          setPhase("embedded")
-          return
-        }
-        setPhase("error")
+        if (src && src !== url) setDisplayUrl(src)
+        setResolveDone(true)
       })
       .catch(() => {
-        if (!cancelled) setPhase("error")
+        if (!cancelled) setResolveDone(true)
       })
     return () => {
       cancelled = true
     }
-  }, [phase, url])
+  }, [url])
+
+  const failed = embeddedFailed || (directFailed && resolveDone && displayUrl === url)
 
   if (typeof document === "undefined") return null
 
@@ -85,37 +81,39 @@ export function ImageLinkPreviewDialog({ url, title, onClose }: DialogProps) {
       }
     >
       <div className="relative flex min-h-48 items-center justify-center rounded-xl border border-[#e0d7cc] bg-white p-2">
-        {phase !== "error" && !loaded ? (
-          <Loader2Icon
-            className="absolute size-6 animate-spin text-muted-foreground"
-            aria-label={t("leadSheetSaveSaving")}
-          />
-        ) : null}
-        {phase === "error" ? (
+        {failed ? (
           <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
             <ImageOffIcon className="size-8 text-muted-foreground" aria-hidden />
             <p className="max-w-sm text-sm text-muted-foreground">
               {t("leadSheetImagePreviewError")}
             </p>
           </div>
-        ) : phase === "resolving" ? null : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={displayUrl}
-            src={displayUrl}
-            alt={title?.trim() || ""}
-            referrerPolicy="no-referrer"
-            decoding="async"
-            className={cn(
-              "max-h-[65vh] w-auto max-w-full rounded-lg object-contain",
-              !loaded && "opacity-0"
-            )}
-            onLoad={() => setLoaded(true)}
-            onError={() => {
-              if (phase === "direct") setPhase("resolving")
-              else setPhase("error")
-            }}
-          />
+        ) : (
+          <>
+            {displayUrl === url && directFailed ? (
+              <Loader2Icon
+                className="absolute size-6 animate-spin text-muted-foreground"
+                aria-label={t("leadSheetSaveSaving")}
+              />
+            ) : null}
+            {/* The picture stays visible while it arrives, so a large file paints from the top. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              key={displayUrl}
+              src={displayUrl}
+              alt={title?.trim() || ""}
+              referrerPolicy="no-referrer"
+              decoding="async"
+              className={cn(
+                "max-h-[65vh] w-auto max-w-full rounded-lg object-contain",
+                displayUrl === url && directFailed && "hidden"
+              )}
+              onError={() => {
+                if (displayUrl === url) setDirectFailed(true)
+                else setEmbeddedFailed(true)
+              }}
+            />
+          </>
         )}
       </div>
     </ModalShell>,
