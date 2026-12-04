@@ -2132,6 +2132,7 @@ export const en: Messages = {
   leadSheetsFieldAlreadyOnTemplate: "That field is already on this sheet.",
   leadSheetsNotesAlreadyOnSheet:
     "This sheet already has a Notes column. Open the lead list to use it — or remove the existing Notes column first if you want the shared workspace Notes field instead.",
+  leadSheetsQualityAlreadyOnSheet: "This sheet already has a Quality column.",
   leadSheetsFieldKeyInvalid:
     "Use English letters, numbers and underscores only (2–48 characters, starting with a letter).",
   leadSheetsFieldKeyReset: "Use suggestion",

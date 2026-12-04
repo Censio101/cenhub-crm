@@ -26,7 +26,11 @@ function customCol(key: string, label: string): LeadSheetTemplateColumn {
 
 describe("webhook-fields", () => {
   it("lists custom columns except internal CRM notes", () => {
-    const columns = [customCol("annonce", "Annonce"), customCol("notes", "Notes")]
+    const columns = [
+      customCol("annonce", "Annonce"),
+      customCol("quality", "Quality"),
+      customCol("notes", "Notes"),
+    ]
     expect(sheetEligibleCustomWebhookFields(columns).map((f) => f.key)).toEqual(["annonce"])
   })
 

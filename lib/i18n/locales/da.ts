@@ -2142,6 +2142,7 @@ const daMessages = {
   leadSheetsFieldAlreadyOnTemplate: "Feltet findes allerede på dette ark.",
   leadSheetsNotesAlreadyOnSheet:
     "Dette ark har allerede en Notes-kolonne. Brug den på lead-listen — eller fjern den eksisterende Notes-kolonne først, hvis du vil bruge det fælles Notes-felt i stedet.",
+  leadSheetsQualityAlreadyOnSheet: "Dette ark har allerede en Kvalitet-kolonne.",
   leadSheetsFieldKeyInvalid:
     "Brug kun engelske bogstaver, tal og understreg (2–48 tegn, starter med et bogstav).",
   leadSheetsFieldKeyReset: "Brug forslag",

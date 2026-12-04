@@ -1,5 +1,6 @@
 import { activeSheetColumns } from "@/lib/lead-sheet/form-steps"
 import { shouldUseNotesTextareaField } from "@/lib/lead-sheet/notes-field"
+import { isInternalQualityField } from "@/lib/lead-sheet/quality"
 import {
   isLockedBuiltinKey,
   type LeadSheetTemplateColumn,
@@ -16,6 +17,7 @@ export function columnVisibilityKey(column: LeadSheetTemplateColumn): string {
 /** Locked columns are always in a template and always shown to the client. */
 export function isColumnLocked(column: LeadSheetTemplateColumn): boolean {
   if (column.kind === "builtin") return isLockedBuiltinKey(column.builtinKey)
+  if (isInternalQualityField(column.customField.fieldKey, column.customField.label)) return true
   return shouldUseNotesTextareaField(column.customField.label, column.customField.fieldKey)
 }
 

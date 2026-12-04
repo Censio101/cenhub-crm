@@ -55,6 +55,7 @@ import type {
 } from "@/lib/lead-sheet/types"
 import { templateHasNotesLikeColumn } from "@/lib/lead-sheet/ensure-notes-column"
 import { shouldUseNotesTextareaField } from "@/lib/lead-sheet/notes-field"
+import { isInternalQualityField } from "@/lib/lead-sheet/quality"
 import { cn } from "cn"
 
 type Props = {
@@ -395,6 +396,16 @@ function EditorContent({
       templateHasNotesLikeColumn(config)
     ) {
       return t("leadSheetsNotesAlreadyOnSheet")
+    }
+    if (
+      isInternalQualityField(fieldKey, values.label) &&
+      config.columns.some(
+        (col) =>
+          col.kind === "custom" &&
+          isInternalQualityField(col.customField.fieldKey, col.customField.label)
+      )
+    ) {
+      return t("leadSheetsQualityAlreadyOnSheet")
     }
     const libRes = await fetch(`/api/admin/lead-sheet-fields?key=${encodeURIComponent(fieldKey)}`)
     const libData = await readJson(libRes)

@@ -3,11 +3,13 @@ import { NextResponse } from "next/server"
 import { adminErrorResponse, requireCensioAdmin } from "@/lib/auth/require-censio-admin"
 import {
   ensureNotesColumnOnTemplate,
+  ensureQualityColumnOnTemplate,
   getLeadSheetTemplateById,
   listClientsUsingTemplate,
   setTemplateCategoryIds,
 } from "@/lib/db/lead-sheet-repository"
 import { templateHasNotesLikeColumn } from "@/lib/lead-sheet/ensure-notes-column"
+import { isInternalQualityField } from "@/lib/lead-sheet/quality"
 import { isValidFormStepsTotal } from "@/lib/lead-sheet/form-steps"
 import { createAdminClient } from "@/lib/supabase/admin"
 
@@ -25,9 +27,16 @@ export async function GET(_request: Request, context: Ctx) {
     if (!loaded) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
     }
-    const template = templateHasNotesLikeColumn(loaded)
+    const withNotes = templateHasNotesLikeColumn(loaded)
       ? loaded
       : ((await ensureNotesColumnOnTemplate(supabase, id)) ?? loaded)
+    const template = withNotes.columns.some(
+      (col) =>
+        col.kind === "custom" &&
+        isInternalQualityField(col.customField.fieldKey, col.customField.label)
+    )
+      ? withNotes
+      : ((await ensureQualityColumnOnTemplate(supabase, id)) ?? withNotes)
     // `usage` lists the clients whose sheet (and webhook payload) this template drives.
     return NextResponse.json({ ...template, usage: { clients } })
   } catch (error) {

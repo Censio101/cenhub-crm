@@ -19,6 +19,11 @@ import {
   templateHasNotesLikeColumn,
 } from "@/lib/lead-sheet/ensure-notes-column"
 import {
+  CANONICAL_QUALITY_KEY,
+  isInternalQualityField,
+  QUALITY_OPTIONS,
+} from "@/lib/lead-sheet/quality"
+import {
   BUILTIN_COLUMN_KEYS,
   type CustomFieldType,
   type LeadSheetCustomFieldDef,
@@ -215,9 +220,23 @@ export async function resolveLeadSheetForOrganization(
   }
   if (!templateId) return null
 
-  const config = await getLeadSheetTemplateById(supabase, templateId)
-  if (!config || templateHasNotesLikeColumn(config)) return config
-  return ensureNotesColumnOnTemplate(supabase, templateId)
+  let config = await getLeadSheetTemplateById(supabase, templateId)
+  if (!config) return null
+  if (!templateHasNotesLikeColumn(config)) {
+    config = (await ensureNotesColumnOnTemplate(supabase, templateId)) ?? config
+  }
+  if (!templateHasQualityColumn(config)) {
+    config = (await ensureQualityColumnOnTemplate(supabase, templateId)) ?? config
+  }
+  return config
+}
+
+function templateHasQualityColumn(config: ResolvedLeadSheetConfig): boolean {
+  return config.columns.some(
+    (col) =>
+      col.kind === "custom" &&
+      isInternalQualityField(col.customField.fieldKey, col.customField.label)
+  )
 }
 
 export async function getLeadSheetTemplateById(
@@ -579,6 +598,56 @@ export async function ensureNotesColumnOnTemplate(
     { customFieldId: fieldId },
     lastColumn?.id ?? null
   )
+}
+
+/** Staff quality dropdown, placed immediately before Notes. Skipped when one already exists. */
+export async function ensureQualityColumnOnTemplate(
+  supabase: SupabaseClient,
+  templateId: string
+): Promise<ResolvedLeadSheetConfig | null> {
+  const config = await getLeadSheetTemplateById(supabase, templateId)
+  if (!config) return null
+  if (templateHasQualityColumn(config)) return config
+
+  const { data: existing } = await supabase
+    .from("lead_sheet_custom_fields")
+    .select("id")
+    .eq("field_key", CANONICAL_QUALITY_KEY)
+    .maybeSingle()
+
+  let fieldId: string
+  if (existing?.id) {
+    fieldId = existing.id as string
+  } else {
+    const created = await createLibraryField(supabase, {
+      label: "Quality",
+      fieldKey: CANONICAL_QUALITY_KEY,
+      fieldType: "select",
+      config: { options: [...QUALITY_OPTIONS] },
+    })
+    fieldId = created.id
+  }
+
+  const added = await addFieldToTemplate(supabase, templateId, { customFieldId: fieldId }, null)
+  const quality = added.columns.find(
+    (col) => col.kind === "custom" && col.customField.id === fieldId
+  )
+  const notesIndex = added.columns.findIndex(
+    (col) =>
+      col.kind === "custom" &&
+      templateHasNotesLikeColumn({ ...added, columns: [col] })
+  )
+  if (!quality || notesIndex < 0) return added
+
+  const ordered = added.columns.filter((col) => col.id !== quality.id)
+  const insertAt = ordered.findIndex((col) => col.id === added.columns[notesIndex]?.id)
+  ordered.splice(insertAt < 0 ? ordered.length : insertAt, 0, quality)
+  await applyColumnOrder(
+    supabase,
+    templateId,
+    ordered.map((col) => col.id)
+  )
+  return requireTemplate(supabase, templateId)
 }
 
 /** Removes a field from one template. The field stays in the library and lead data is kept. */
@@ -1040,8 +1109,11 @@ export async function duplicateLeadSheetTemplate(
   }
 
   const withNotes = await ensureNotesColumnOnTemplate(supabase, newTemplateId)
+  const withQuality = withNotes
+    ? await ensureQualityColumnOnTemplate(supabase, newTemplateId)
+    : null
 
-  const created = withNotes ?? (await getLeadSheetTemplateById(supabase, newTemplateId))
+  const created = withQuality ?? withNotes ?? (await getLeadSheetTemplateById(supabase, newTemplateId))
   if (!created) throw new Error("Clone failed")
   return created
 }
@@ -1085,7 +1157,10 @@ export async function createEmptyTemplate(
     })
   }
 
-  const created = await ensureNotesColumnOnTemplate(supabase, templateId)
+  const withNotes = await ensureNotesColumnOnTemplate(supabase, templateId)
+  const created = withNotes
+    ? await ensureQualityColumnOnTemplate(supabase, templateId)
+    : null
   if (!created) throw new Error("Create failed")
   return created
 }
