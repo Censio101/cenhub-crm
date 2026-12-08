@@ -2291,7 +2291,7 @@ const daMessages = {
   leadSheetAddLeadSaving: "Opretter…",
   leadSheetAddLeadSubtitle: "Felterne nedenfor følger dit leadark.",
   leadSheetAddLeadSectionContact: "Kontakt",
-  leadSheetAddLeadSectionCompany: "Virksomhed og adresse",
+  leadSheetAddLeadSectionCompany: "Virksomhed",
   leadSheetAddLeadSectionDetails: "Lead-detaljer",
   leadSheetAddLeadRequiredHint: "* Påkrævet",
   leadSheetEmailInvalid: "Indtast en gyldig e-mailadresse.",

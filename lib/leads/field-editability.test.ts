@@ -13,9 +13,9 @@ describe("isLeadFieldEditableInCrm", () => {
     expect(isLeadFieldEditableInCrm(row, "companyName")).toBe(true)
   })
 
-  it("blocks empty company on private leads", () => {
+  it("allows an empty company on a private lead", () => {
     const row = lead({ segment: "b2c", companyName: "" })
-    expect(isLeadFieldEditableInCrm(row, "companyName")).toBe(false)
+    expect(isLeadFieldEditableInCrm(row, "companyName")).toBe(true)
   })
 
   it("allows empty company on business leads", () => {
@@ -31,5 +31,6 @@ describe("isLeadFieldEditableInCrm", () => {
     })
     expect(isLeadFieldEditableInCrm(row, "fullName")).toBe(true)
     expect(isLeadFieldEditableInCrm(row, "email")).toBe(false)
+    expect(isLeadFieldEditableInCrm(row, "companyName")).toBe(false)
   })
 })

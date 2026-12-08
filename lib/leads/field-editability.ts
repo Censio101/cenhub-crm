@@ -6,14 +6,11 @@ import { leadFieldHasValue } from "@/lib/leads/lead-field-values"
 export { leadFieldHasValue } from "@/lib/leads/lead-field-values"
 
 /**
- * Sheet and edit dialog: fields with data are always editable.
- * Company may also be edited when segment is business, or when it already has a name (even on private).
+ * Sheet and edit dialog: each field stands on its own.
+ * A Meta-ingested field with no value stays locked. A filled value can be edited.
+ * Company does not depend on B2B or B2C.
  */
 export function isLeadFieldEditableInCrm(lead: Lead, field: keyof LeadPatch): boolean {
-  if (field === "companyName") {
-    return lead.segment === "b2b" || leadFieldHasValue(lead, "companyName")
-  }
-
   if (isLeadFieldLocked(lead, field)) {
     return leadFieldHasValue(lead, field)
   }
