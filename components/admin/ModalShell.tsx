@@ -22,6 +22,8 @@ type Props = {
   fullscreenOnMobile?: boolean
   /** Extra classes for the scrolling body (for example a background). */
   bodyClassName?: string
+  /** Extra classes for the dialog panel (for example a slightly wider max width). */
+  panelClassName?: string
   /** Optional icon shown in a soft orange tile beside the title; also warms the header. */
   icon?: React.ReactNode
   children: React.ReactNode
@@ -38,6 +40,7 @@ export function ModalShell({
   size = "md",
   fullscreenOnMobile = false,
   bodyClassName,
+  panelClassName,
   icon,
   children,
   footer,
@@ -91,7 +94,8 @@ export function ModalShell({
               ? "max-w-2xl"
               : size === "xl"
                 ? "max-w-4xl"
-                : "max-w-xl"
+                : "max-w-xl",
+          panelClassName
         )}
       >
         <header

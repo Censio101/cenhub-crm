@@ -92,6 +92,13 @@ function dateFromIsoDay(value: string): Date | undefined {
 const fieldClass =
   "h-10 w-full min-w-0 rounded-lg border border-[#e6ded4] bg-white px-3 text-[14px] shadow-[0_1px_2px_rgba(26,18,8,0.04)] outline-none transition-colors placeholder:text-muted-foreground/50 hover:border-[#d8cabb] focus:border-primary/50 focus:ring-2 focus:ring-primary/10 disabled:bg-white disabled:opacity-100"
 
+/** Matches the text fields. The trigger's own h-8 and py-2 otherwise sit the label off center. */
+const selectFieldClass = cn(
+  fieldClass,
+  "flex items-center justify-between py-0 data-[size=default]:h-10 data-[size=default]:py-0",
+  "*:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:items-center"
+)
+
 const errorFieldClass = "border-red-400 hover:border-red-400 focus:border-red-500 focus:ring-red-200"
 
 const FIELD_ICONS: Record<string, LucideIcon | undefined> = {
@@ -206,7 +213,7 @@ function DateTimeInput({
   const calendarLocale = locale === "da" ? da : enUS
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2" title={lockedTitle}>
+    <div className="grid grid-cols-2 items-center gap-2" title={lockedTitle}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           id={id}
@@ -240,7 +247,7 @@ function DateTimeInput({
       </Popover>
       <input
         type="time"
-        className={fieldClass}
+        className={cn(fieldClass, "px-2 tabular-nums [color-scheme:light]")}
         value={parsed?.time ?? ""}
         disabled={disabled}
         aria-label={t("leadSheetTimeAria")}
@@ -583,7 +590,7 @@ function LeadFormDialog(props: Props) {
           >
             <SelectTrigger
               id={fieldId(key)}
-              className={fieldClass}
+              className={selectFieldClass}
               disabled={busy || isLocked("segment")}
             >
               <SelectValue placeholder={t("leadSheetSelectPlaceholder")}>
@@ -615,10 +622,7 @@ function LeadFormDialog(props: Props) {
           >
             <SelectTrigger
               id={fieldId(key)}
-              className={cn(
-                "h-10 w-full min-w-0 rounded-lg px-3 text-[14px] font-medium",
-                getLeadStatusClass(draft.status)
-              )}
+              className={cn(selectFieldClass, "font-medium", getLeadStatusClass(draft.status))}
               disabled={busy}
             >
               <SelectValue placeholder={t("leadSheetSelectPlaceholder")}>
@@ -815,7 +819,7 @@ function LeadFormDialog(props: Props) {
           >
             <SelectTrigger
               id={id}
-              className={cn(fieldClass, error && errorFieldClass)}
+              className={cn(selectFieldClass, error && errorFieldClass)}
               disabled={busy}
               aria-invalid={Boolean(error)}
             >
@@ -875,6 +879,7 @@ function LeadFormDialog(props: Props) {
       {open ? (
         <ModalShell
           size="lg"
+          panelClassName="max-w-[44rem]"
           fullscreenOnMobile
           bodyClassName="bg-white"
           icon={isEdit ? <PencilIcon /> : <UserRoundPlusIcon />}

@@ -2280,7 +2280,7 @@ export const en: Messages = {
   leadSheetAddLeadSaving: "Creating…",
   leadSheetAddLeadSubtitle: "The fields below follow your lead sheet.",
   leadSheetAddLeadSectionContact: "Contact",
-  leadSheetAddLeadSectionCompany: "Company",
+  leadSheetAddLeadSectionCompany: "Company & address",
   leadSheetAddLeadSectionDetails: "Lead details",
   leadSheetAddLeadRequiredHint: "* Required",
   leadSheetEmailInvalid: "Enter a valid email address.",
