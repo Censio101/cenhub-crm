@@ -103,6 +103,7 @@ export function DevelopmentChart({
             return (
               <Button
                 key={item.id}
+                type="button"
                 size="default"
                 variant="ghost"
                 onClick={() => onMetricChange(item.id)}

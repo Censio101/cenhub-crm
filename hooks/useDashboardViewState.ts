@@ -1,7 +1,7 @@
 "use client"
 
-import { useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useTransition } from "react"
+import { useSearchParams } from "next/navigation"
+import { useCallback, useEffect } from "react"
 
 import { isDashboardComparisonAvailable } from "@/lib/performance/comparison-availability"
 import {
@@ -22,11 +22,10 @@ import type { FunnelId } from "@/lib/performance/funnels"
 import type { ServiceId } from "@/lib/performance/services"
 
 export function useDashboardViewState(basePath: string, comparisonAnchorStart?: Date | null) {
-  const router = useRouter()
   const searchParams = useSearchParams()
-  const [pending, startTransition] = useTransition()
   const queryKey = searchParams.toString()
-  // The view follows the URL; `replaceState` also sets it right away for instant feedback.
+  // The view follows the URL. Updating it must not go through the Next router, or the
+  // dashboard page reloads and flashes from top to bottom.
   const [view, setView] = useKeyedState(
     parseDashboardParams(new URLSearchParams(queryKey)),
     queryKey
@@ -37,11 +36,9 @@ export function useDashboardViewState(basePath: string, comparisonAnchorStart?: 
       setView(next)
       const query = dashboardStateToParams(next)
       const path = query ? `${basePath}?${query}` : basePath
-      startTransition(() => {
-        router.replace(path, { scroll: false })
-      })
+      window.history.replaceState(window.history.state, "", path)
     },
-    [basePath, queryKey, router, setView]
+    [basePath, setView]
   )
 
   const onPresetChange = useCallback(
@@ -99,7 +96,7 @@ export function useDashboardViewState(basePath: string, comparisonAnchorStart?: 
 
   return {
     view,
-    pending,
+    pending: false,
     replaceState,
     onPresetChange,
     onPresetForComparison,
