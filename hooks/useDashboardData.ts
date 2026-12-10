@@ -68,14 +68,17 @@ export function useDashboardData(): DashboardDataState {
     useActiveOrganization()
   const activeSlug = organization?.slug ?? null
 
-  const [allLeads, setLeads] = useState<Lead[]>(() => getLeadsCache(activeSlug)?.leads ?? [])
+  const [allLeads, setLeads] = useState<Lead[]>(() =>
+    activeSlug ? (getLeadsCache(activeSlug)?.leads ?? []) : []
+  )
   const [formStepsTotal, setFormStepsTotal] = useState<number | null>(() =>
-    cachedFormStepsTotal(getLeadsCache(activeSlug))
+    activeSlug ? cachedFormStepsTotal(getLeadsCache(activeSlug)) : null
   )
   const [adSpendByMonth, setAdSpendByMonth] = useState<Record<string, number>>(
-    () => getAdSpendCache(activeSlug) ?? {}
+    () => (activeSlug ? (getAdSpendCache(activeSlug) ?? {}) : {})
   )
-  const [loading, setLoading] = useState(() => !hasLeadsCache(activeSlug))
+  // No client yet (the moment after login) is still a load, not an empty dashboard.
+  const [loading, setLoading] = useState(() => !activeSlug || !hasLeadsCache(activeSlug))
   const [error, setError] = useState<MessageKey | null>(null)
   const [needsClientSelection, setNeedsClientSelection] = useState(false)
   const [source, setSource] = useState<"mock" | "supabase">(
@@ -104,6 +107,12 @@ export function useDashboardData(): DashboardDataState {
       }
       return
     }
+    // Session can be ready a moment before the client is. Fetching then returns
+    // "no organization", and painting that as zeros skips the skeleton.
+    if (!activeSlug) {
+      if (isCurrent()) setLoading(true)
+      return
+    }
     const cachedLeads = getLeadsCache(activeSlug)
     const cachedAdSpend = getAdSpendCache(activeSlug)
     if (cachedLeads && isCurrent()) {
@@ -122,23 +131,25 @@ export function useDashboardData(): DashboardDataState {
     setNeedsClientSelection(false)
 
     try {
-      const [leadsResult, adSpendResult] = await Promise.all([
-        fetchJsonDeduped<LeadsPayload>("/api/leads"),
-        fetchJsonDeduped<AdSpendPayload>("/api/metrics/ad-spend"),
-      ])
+      const fetchPayloads = () =>
+        Promise.all([
+          fetchJsonDeduped<LeadsPayload>("/api/leads"),
+          fetchJsonDeduped<AdSpendPayload>("/api/metrics/ad-spend"),
+        ])
+      let [leadsResult, adSpendResult] = await fetchPayloads()
+      // A request that started before sign-in finished is shared with this one.
+      // It comes back with no client. Ask again once the session is in place.
+      if (leadsResult.data?.error === NO_ACTIVE_ORGANIZATION_ERROR) {
+        ;[leadsResult, adSpendResult] = await fetchPayloads()
+      }
       if (!isCurrent()) return
 
       const leadsPayload = leadsResult.data
 
       if (!leadsResult.ok || !leadsPayload) {
         if (leadsPayload?.error === NO_ACTIVE_ORGANIZATION_ERROR) {
-          setLeads([])
-          setAdSpendByMonth({})
-          setSource("supabase")
-          setNeedsClientSelection(true)
-          setError("leadsSelectClient")
-          setLeadsCache({ leads: [], source: "supabase" })
-          setAdSpendCache({})
+          // The client is known, so this is a failed load, not an empty dashboard.
+          setError("leadsLoadError")
           return
         }
 

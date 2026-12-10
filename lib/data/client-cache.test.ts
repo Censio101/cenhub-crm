@@ -27,11 +27,15 @@ describe("client cache slug matching", () => {
     expect(hasLeadsCache("other")).toBe(false)
   })
 
-  it("still serves entries when either side has no slug yet", () => {
+  it("serves a named entry when the caller does not know the client yet", () => {
     setLeadsCache({ leads: [], source: "supabase", organizationSlug: "acme" })
     expect(getLeadsCache(null)).not.toBeNull()
+  })
+
+  it("does not treat an entry with no client as that client's data", () => {
     setLeadsCache({ leads: [], source: "supabase" })
-    expect(getLeadsCache("acme")).not.toBeNull()
+    expect(getLeadsCache("acme")).toBeNull()
+    expect(hasLeadsCache("acme")).toBe(false)
   })
 
   it("applies the same rule to customers and ad spend", () => {

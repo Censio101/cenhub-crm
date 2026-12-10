@@ -106,7 +106,9 @@ export function useLeads(options?: { liveSync?: boolean }) {
   const { organization, needsClientSelection: adminMustPickClient, sessionReady } =
     useActiveOrganization()
   const activeSlug = organization?.slug ?? null
-  const [leads, setLeads] = useState<Lead[]>(() => getLeadsCache(activeSlug)?.leads ?? [])
+  const [leads, setLeads] = useState<Lead[]>(() =>
+    activeSlug ? (getLeadsCache(activeSlug)?.leads ?? []) : []
+  )
   const [leadSheet, setLeadSheet] = useState<ResolvedLeadSheetConfig>(() => {
     const cached = getLeadsCache(activeSlug)
     return cached?.leadSheet ?? buildDefaultLeadSheetConfig()
@@ -114,7 +116,7 @@ export function useLeads(options?: { liveSync?: boolean }) {
   const [funnelFormViews, setFunnelFormViews] = useState<FunnelFormViewConfig[]>(
     () => getLeadsCache(activeSlug)?.funnelFormViews ?? []
   )
-  const [loading, setLoading] = useState(() => !hasLeadsCache(activeSlug))
+  const [loading, setLoading] = useState(() => !activeSlug || !hasLeadsCache(activeSlug))
   const [error, setError] = useState<MessageKey | null>(null)
   const [needsClientSelection, setNeedsClientSelection] = useState(false)
   const [dataSource, setDataSource] = useState<"mock" | "supabase">(
@@ -145,6 +147,7 @@ export function useLeads(options?: { liveSync?: boolean }) {
   const loadLeads = useCallback(async (opts?: LoadLeadsOptions) => {
     const isCurrent = guard.begin()
     if (!sessionReady) {
+      if (isCurrent()) setLoading(true)
       return
     }
     if (adminMustPickClient) {
@@ -153,6 +156,10 @@ export function useLeads(options?: { liveSync?: boolean }) {
         setError(null)
         setNeedsClientSelection(true)
       }
+      return
+    }
+    if (!activeSlug) {
+      if (isCurrent()) setLoading(true)
       return
     }
     const cached = getLeadsCache(activeSlug)
@@ -185,13 +192,8 @@ export function useLeads(options?: { liveSync?: boolean }) {
 
       if (!result.ok || !data) {
         if (data?.error === NO_ACTIVE_ORGANIZATION_ERROR) {
-          setLeads([])
-          setDataSource("supabase")
           setNeedsClientSelection(true)
           setError("leadsSelectClient")
-          setLeadsCache({ leads: [], source: "supabase" })
-          setLeadSheet(buildDefaultLeadSheetConfig())
-          setFunnelFormViews([])
           return
         }
 

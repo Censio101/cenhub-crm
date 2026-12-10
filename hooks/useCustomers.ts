@@ -34,13 +34,13 @@ export function useCustomers() {
   const { organization, needsClientSelection: adminMustPickClient, sessionReady } =
     useActiveOrganization()
   const activeSlug = organization?.slug ?? null
-  const [customers, setCustomers] = useState<Customer[]>(
-    () => getCustomersCache(activeSlug)?.customers ?? []
+  const [customers, setCustomers] = useState<Customer[]>(() =>
+    activeSlug ? (getCustomersCache(activeSlug)?.customers ?? []) : []
   )
-  const [organizationName, setOrganizationName] = useState<string | null>(
-    () => getCustomersCache(activeSlug)?.organizationName ?? null
+  const [organizationName, setOrganizationName] = useState<string | null>(() =>
+    activeSlug ? (getCustomersCache(activeSlug)?.organizationName ?? null) : null
   )
-  const [loading, setLoading] = useState(() => !hasCustomersCache(activeSlug))
+  const [loading, setLoading] = useState(() => !activeSlug || !hasCustomersCache(activeSlug))
   const [error, setError] = useState<MessageKey | null>(null)
   const [needsClientSelection, setNeedsClientSelection] = useState(false)
   const [dataSource, setDataSource] = useState<"mock" | "supabase">(
@@ -64,6 +64,10 @@ export function useCustomers() {
       }
       return
     }
+    if (!activeSlug) {
+      if (isCurrent()) setLoading(true)
+      return
+    }
     const cached = getCustomersCache(activeSlug)
     if (cached && isCurrent()) {
       setCustomers(cached.customers)
@@ -84,16 +88,8 @@ export function useCustomers() {
 
       if (!result.ok || !data) {
         if (data?.error === NO_ACTIVE_ORGANIZATION_ERROR) {
-          setCustomers([])
-          setOrganizationName(null)
-          setDataSource("supabase")
           setNeedsClientSelection(true)
           setError("leadsSelectClient")
-          setCustomersCache({
-            customers: [],
-            source: "supabase",
-            organizationName: null,
-          })
           return
         }
 

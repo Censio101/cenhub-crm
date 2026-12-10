@@ -37,14 +37,17 @@ let customersCache: CustomersCacheEntry | null = null
 let adSpendCache: AdSpendCacheEntry | null = null
 
 /**
- * An entry belongs to `expectedSlug` unless both sides know a slug and they differ.
- * (Entries without a slug are still cleared by `clearClientCaches()` on every client switch.)
+ * An entry belongs to `expectedSlug` when the caller does not know the client yet,
+ * or both sides name the same client.
+ * An entry with no client does not count for a known client — that is how an empty
+ * "no organization" response used to hide the dashboard skeleton after login.
  */
 export function cacheMatchesSlug(
   entrySlug: string | null | undefined,
   expectedSlug?: string | null
 ): boolean {
-  if (!expectedSlug || !entrySlug) return true
+  if (!expectedSlug) return true
+  if (!entrySlug) return false
   return entrySlug === expectedSlug
 }
 
