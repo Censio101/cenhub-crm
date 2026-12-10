@@ -18,9 +18,13 @@ export async function PATCH(request: Request, context: Ctx) {
     const body = (await request.json()) as {
       label?: string
       options?: string[]
+      multiple?: boolean
     }
-    if (body.label === undefined && body.options === undefined) {
+    if (body.label === undefined && body.options === undefined && body.multiple === undefined) {
       return NextResponse.json({ error: "Nothing to update" }, { status: 400 })
+    }
+    if (body.multiple !== undefined && typeof body.multiple !== "boolean") {
+      return NextResponse.json({ error: "multiple must be true or false" }, { status: 400 })
     }
     if (body.options !== undefined && !Array.isArray(body.options)) {
       return NextResponse.json({ error: "options must be a list" }, { status: 400 })

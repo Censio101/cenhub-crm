@@ -103,7 +103,9 @@ export function AdminLeadFieldsPanel() {
           label: values.label,
           fieldType: values.fieldType,
           fieldKey: values.fieldKey,
-          config: values.options ? { options: values.options } : undefined,
+          config: values.options
+            ? { options: values.options, multiple: values.multiple === true }
+            : undefined,
         }),
       })
       const data = await readJson(res)

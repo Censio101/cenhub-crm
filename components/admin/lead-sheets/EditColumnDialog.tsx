@@ -6,6 +6,7 @@ import { AlertTriangleIcon, InfoIcon, Loader2Icon } from "lucide-react"
 import { adminFieldClass } from "@/components/admin/admin-ui-styles"
 import { ModalShell } from "@/components/admin/ModalShell"
 import { FIELD_TYPE_ICONS, fieldTypeLabelKey } from "@/components/admin/lead-sheets/field-type-meta"
+import { SelectChoiceMode } from "@/components/admin/lead-sheets/SelectChoiceMode"
 import { SelectOptionsInput } from "@/components/admin/lead-sheets/SelectOptionsInput"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { Button } from "@/components/ui/button"
@@ -15,6 +16,7 @@ import { cn } from "cn"
 export type ColumnSettingsValues = {
   label: string
   options?: string[]
+  multiple?: boolean
 }
 
 type Props = {
@@ -39,6 +41,7 @@ export function EditColumnDialog({ field, title, sharedNote, onSubmit, onClose }
   const initialOptions = useMemo(() => field.config.options ?? [], [field.config.options])
   const [label, setLabel] = useState(field.label)
   const [options, setOptions] = useState<string[]>(initialOptions)
+  const [multiple, setMultiple] = useState(field.config.multiple === true)
   const [confirmRemoval, setConfirmRemoval] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -46,7 +49,9 @@ export function EditColumnDialog({ field, title, sharedNote, onSubmit, onClose }
   const removedOptions = initialOptions.filter((o) => !options.includes(o))
   const optionsMissing = isSelect && options.length === 0
   const labelMissing = label.trim().length === 0
-  const dirty = label.trim() !== field.label || (isSelect && !sameSet(options, initialOptions))
+  const dirty =
+    label.trim() !== field.label ||
+    (isSelect && (!sameSet(options, initialOptions) || multiple !== (field.config.multiple === true)))
   const canSubmit = dirty && !optionsMissing && !labelMissing && !saving
   const needsRemovalConfirm = removedOptions.length > 0 && !confirmRemoval
 
@@ -63,7 +68,7 @@ export function EditColumnDialog({ field, title, sharedNote, onSubmit, onClose }
     setError(null)
     const message = await onSubmit({
       label: label.trim(),
-      ...(isSelect ? { options } : {}),
+      ...(isSelect ? { options, multiple } : {}),
     })
     // On success the parent unmounts this dialog.
     if (message) {
@@ -119,7 +124,8 @@ export function EditColumnDialog({ field, title, sharedNote, onSubmit, onClose }
       </label>
 
       {isSelect ? (
-        <div className="grid gap-1 text-sm">
+        <div className="grid gap-3 text-sm">
+          <SelectChoiceMode multiple={multiple} onChange={setMultiple} disabled={saving} />
           <span className="font-medium">{t("leadSheetsOptionsHeading")}</span>
           <SelectOptionsInput
             options={options}

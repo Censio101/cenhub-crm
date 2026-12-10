@@ -812,6 +812,34 @@ function LeadFormDialog(props: Props) {
             value={typeof val === "string" ? val : ""}
             onChange={(e) => setCustomValue(cf.fieldKey, e.target.value)}
           />
+        ) : cf.fieldType === "select" && cf.config.multiple ? (
+          <div className="grid gap-1">
+            {(cf.config.options ?? []).map((option) => {
+              const selected = Array.isArray(val) ? val.filter((item) => typeof item === "string") : []
+              const checked = selected.includes(option)
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={checked}
+                  disabled={busy}
+                  className={cn(
+                    "flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm",
+                    checked ? "border-primary bg-primary/5" : "border-border bg-white"
+                  )}
+                  onClick={() =>
+                    setCustomValue(
+                      cf.fieldKey,
+                      checked ? selected.filter((item) => item !== option) : [...selected, option]
+                    )
+                  }
+                >
+                  <CheckIcon className={cn("size-4", checked ? "opacity-100" : "opacity-0")} />
+                  {option}
+                </button>
+              )
+            })}
+          </div>
         ) : cf.fieldType === "select" ? (
           <Select
             value={typeof val === "string" && val ? val : null}

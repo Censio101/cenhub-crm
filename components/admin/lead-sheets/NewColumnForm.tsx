@@ -5,6 +5,7 @@ import { InfoIcon } from "lucide-react"
 
 import { adminFieldClass } from "@/components/admin/admin-ui-styles"
 import { FIELD_TYPE_ICONS, fieldTypeLabelKey } from "@/components/admin/lead-sheets/field-type-meta"
+import { SelectChoiceMode } from "@/components/admin/lead-sheets/SelectChoiceMode"
 import { SelectOptionsInput } from "@/components/admin/lead-sheets/SelectOptionsInput"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { isValidFieldKey, suggestFieldKey } from "@/lib/lead-sheet/field-key"
@@ -17,6 +18,8 @@ export type NewColumnValues = {
   fieldType: CustomFieldType
   fieldKey: string
   options?: string[]
+  /** Select fields only. False means one choice. */
+  multiple?: boolean
 }
 
 export function useNewColumnForm() {
@@ -24,6 +27,7 @@ export function useNewColumnForm() {
   const [label, setLabel] = useState("")
   const [customKey, setCustomKey] = useState<string | null>(null)
   const [options, setOptions] = useState<string[]>([])
+  const [multiple, setMultiple] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -49,7 +53,7 @@ export function useNewColumnForm() {
       label: label.trim(),
       fieldType,
       fieldKey,
-      ...(needsOptions ? { options } : {}),
+      ...(needsOptions ? { options, multiple } : {}),
     }
   }
 
@@ -62,6 +66,8 @@ export function useNewColumnForm() {
     setCustomKey,
     options,
     setOptions,
+    multiple,
+    setMultiple,
     saving,
     setSaving,
     error,
@@ -102,6 +108,8 @@ export function NewColumnForm({
     setCustomKey,
     options,
     setOptions,
+    multiple,
+    setMultiple,
     saving,
     fieldKey,
     showKeyError,
@@ -199,7 +207,8 @@ export function NewColumnForm({
       </div>
 
       {needsOptions ? (
-        <div className="grid gap-1 text-sm">
+        <div className="grid gap-3 text-sm">
+          <SelectChoiceMode multiple={multiple} onChange={setMultiple} disabled={saving} />
           <span className="font-medium">{t("leadSheetsOptionsHeading")}</span>
           <SelectOptionsInput
             options={options}

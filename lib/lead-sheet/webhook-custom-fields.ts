@@ -71,8 +71,26 @@ function coerceValue(def: LeadSheetCustomFieldDef, raw: unknown): Coerced {
           : { ok: false, message: "Expected abandoned or nej" }
       }
       const options = def.config.options ?? []
-      const wanted = typeof raw === "string" ? raw.trim().toLocaleLowerCase() : null
-      const match = wanted ? options.find((o) => o.toLocaleLowerCase() === wanted) : undefined
+      const matchOption = (value: unknown) => {
+        const wanted = typeof value === "string" ? value.trim().toLocaleLowerCase() : ""
+        return wanted ? options.find((option) => option.toLocaleLowerCase() === wanted) : undefined
+      }
+      if (def.config.multiple) {
+        const parts = Array.isArray(raw)
+          ? raw
+          : typeof raw === "string"
+            ? raw.split(/[,;|]/)
+            : []
+        const matched: string[] = []
+        for (const part of parts) {
+          const match = matchOption(part)
+          if (match && !matched.includes(match)) matched.push(match)
+        }
+        return matched.length > 0
+          ? { ok: true, value: matched }
+          : { ok: false, message: `Expected one or more of: ${options.join(", ") || "(no options defined)"}` }
+      }
+      const match = matchOption(raw)
       return match !== undefined
         ? { ok: true, value: match }
         : { ok: false, message: `Expected one of: ${options.join(", ") || "(no options defined)"}` }

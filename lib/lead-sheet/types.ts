@@ -47,6 +47,8 @@ export type LeadSheetCustomFieldDef = {
   required: boolean
   config: {
     options?: string[]
+    /** Select fields only. Absent or false means one choice. */
+    multiple?: boolean
     maxFileBytes?: number
   }
 }
@@ -94,7 +96,7 @@ export type LeadSheetLibraryField =
 
 /**
  * Built-in fields every template must contain and no one can hide or remove from the client
- * dashboard: identity, pipeline stage, and the financial columns used for dashboard metrics.
+ * dashboard. Profit and LTV stay optional: a client can hide them from the sheet.
  */
 export const LOCKED_BUILTIN_KEYS: readonly BuiltinColumnKey[] = [
   "fullName",
@@ -103,8 +105,6 @@ export const LOCKED_BUILTIN_KEYS: readonly BuiltinColumnKey[] = [
   "date",
   "status",
   "salesPrice",
-  "profit",
-  "ltv",
 ]
 
 export function isLockedBuiltinKey(key: string): boolean {

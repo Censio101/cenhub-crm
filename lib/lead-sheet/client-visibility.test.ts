@@ -104,6 +104,10 @@ describe("locked columns", () => {
       expect(columnVisibility(builtin(key, true), ["builtin:" + key]).locked).toBe(true)
     }
     expect(columnVisibility(builtin("metaAdId"), []).locked).toBe(false)
+    expect(columnVisibility(builtin("profit", true), ["builtin:profit"]).locked).toBe(false)
+    expect(columnVisibility(builtin("profit", true), ["builtin:profit"]).hidden).toBe(true)
+    expect(columnVisibility(builtin("ltv"), ["builtin:ltv"]).locked).toBe(false)
+    expect(columnVisibility(builtin("ltv"), ["builtin:ltv"]).hidden).toBe(true)
     expect(columnVisibility(custom("notes", true), ["custom:notes"]).locked).toBe(true)
     expect(columnVisibility(custom("notes", true), ["custom:notes"]).hidden).toBe(false)
   })

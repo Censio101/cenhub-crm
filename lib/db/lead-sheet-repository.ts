@@ -87,6 +87,7 @@ function mapCustomField(row: CustomFieldRow): LeadSheetCustomFieldDef {
       options: Array.isArray(config.options)
         ? config.options.filter((o): o is string => typeof o === "string")
         : undefined,
+      multiple: config.multiple === true,
       maxFileBytes: typeof config.maxFileBytes === "number" ? config.maxFileBytes : undefined,
     },
   }
@@ -859,7 +860,7 @@ export async function createLibraryField(
       Array.isArray(config.options) ? (config.options as unknown[]) : []
     )
     if (options.length === 0) throw new ColumnSettingsError("At least one option is required")
-    config = { ...config, options }
+    config = { ...config, options, multiple: config.multiple === true }
   }
 
   const { data, error } = await supabase
@@ -886,7 +887,7 @@ export async function createLibraryField(
 export async function updateLibraryField(
   supabase: SupabaseClient,
   fieldId: string,
-  patch: { label?: string; options?: string[] }
+  patch: { label?: string; options?: string[]; multiple?: boolean }
 ): Promise<{ field: LeadSheetCustomFieldDef; affectedOrganizationIds: string[] }> {
   const { data: row, error: rowErr } = await supabase
     .from("lead_sheet_custom_fields")
@@ -903,13 +904,18 @@ export async function updateLibraryField(
     if (!label) throw new ColumnSettingsError("Label required")
     update.label = label
   }
-  if (patch.options !== undefined) {
+  if (patch.options !== undefined || patch.multiple !== undefined) {
     if (current.fieldType !== "select") {
       throw new ColumnSettingsError("Options only apply to select fields")
     }
-    const options = cleanSelectOptions(patch.options)
+    const options =
+      patch.options !== undefined ? cleanSelectOptions(patch.options) : (current.config.options ?? [])
     if (options.length === 0) throw new ColumnSettingsError("At least one option is required")
-    update.config = { ...current.config, options }
+    update.config = {
+      ...current.config,
+      options,
+      multiple: patch.multiple !== undefined ? patch.multiple === true : current.config.multiple === true,
+    }
   }
 
   if (Object.keys(update).length === 0) return { field: current, affectedOrganizationIds: [] }

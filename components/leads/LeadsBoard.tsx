@@ -514,6 +514,73 @@ function ServiceMultiSelect({
   )
 }
 
+function SelectMultiCell({
+  options,
+  value,
+  label,
+  onChange,
+}: {
+  options: readonly string[]
+  value: string[]
+  label: string
+  onChange: (value: string[]) => void
+}) {
+  const { t } = useLanguage()
+  const summary = value.join(", ")
+
+  function toggle(option: string) {
+    onChange(value.includes(option) ? value.filter((item) => item !== option) : [...value, option])
+  }
+
+  return (
+    <div className="w-full min-w-0 max-w-full py-0.5" data-lead-sheet-no-pan="true">
+      <Popover>
+        <PopoverTrigger
+          aria-label={label}
+          data-lead-sheet-dropdown=""
+          className={SHEET_DROPDOWN_TRIGGER_CLASS}
+        >
+          <span className={cn("min-w-0 flex-1 truncate", !summary && "text-muted-foreground")}>
+            {summary || t("leadSheetSelectPlaceholder")}
+          </span>
+          <ChevronDownIcon className="size-4 shrink-0 opacity-50" />
+        </PopoverTrigger>
+        <PopoverContent align="start" alignOffset={4} className={cn(SHEET_DROPDOWN_PANEL_CLASS, "gap-0.5")}>
+          {options.length === 0 ? (
+            <p className="px-2 py-1.5 text-sm text-muted-foreground">{t("leadSheetSelectEmpty")}</p>
+          ) : (
+            options.map((option) => {
+              const checked = value.includes(option)
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={checked}
+                  className="flex w-full items-center gap-2 rounded-full px-2.5 py-1.5 text-left text-sm hover:bg-[#f7f3ee]"
+                  onClick={() => toggle(option)}
+                >
+                  <span
+                    className={cn(
+                      "flex size-4 shrink-0 items-center justify-center rounded-[4px] border",
+                      checked
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-input bg-background"
+                    )}
+                  >
+                    {checked ? <CheckIcon className="size-3" /> : null}
+                  </span>
+                  {option}
+                </button>
+              )
+            })
+          )}
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
+}
+
 function DeleteLeadButton({ leadName, onDelete }: { leadName: string; onDelete: () => void }) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(false)
@@ -834,6 +901,25 @@ function renderLeadColumnCell(
               value={typeof value === "number" ? value : ""}
               className={cellInputClass}
               onChange={(e) => patchCustom(e.target.value === "" ? null : Number(e.target.value))}
+            />
+          </TableCell>
+        )
+      }
+
+      if (col.customField.fieldType === "select" && col.customField.config.multiple) {
+        const options = col.customField.config.options ?? []
+        const selected = Array.isArray(value)
+          ? value.filter((item): item is string => typeof item === "string")
+          : typeof value === "string" && value
+            ? [value]
+            : []
+        return (
+          <TableCell key={col.id} className={cn("min-w-0 max-w-full px-1", priceCue)}>
+            <SelectMultiCell
+              options={options}
+              value={selected}
+              label={col.customField.label}
+              onChange={(next) => patchCustom(next)}
             />
           </TableCell>
         )
