@@ -7,6 +7,7 @@ import type {
   ChartPoint,
   DateRange,
   Granularity,
+  MetricDefinition,
   MetricId,
   PerformanceBucket,
 } from "./types"
@@ -45,10 +46,21 @@ export function buildChartPoints(
     return {
       key: current?.start ?? comparison?.start ?? String(index),
       label,
-      current: current ? metric.compute(current) : null,
-      comparison: comparison ? metric.compute(comparison) : null,
+      // A month with nothing to divide by (no customers, no leads) is drawn at the
+      // baseline so the line stays continuous instead of leaving a hole.
+      current: plotMetric(metric, current),
+      comparison: plotMetric(metric, comparison),
     }
   })
+}
+
+function plotMetric(
+  metric: MetricDefinition,
+  bucket: PerformanceBucket | undefined
+): number | null {
+  if (!bucket) return null
+  const value = metric.compute(bucket)
+  return value == null ? 0 : value
 }
 
 function spansMultipleYears(buckets: PerformanceBucket[]): boolean {

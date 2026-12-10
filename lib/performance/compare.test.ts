@@ -73,6 +73,35 @@ describe("period comparison", () => {
     expect(previousDays).toBe(currentDays)
   })
 
+  it("draws a blank month at the baseline for every rate metric", () => {
+    const quiet = {
+      start: "2026-08-01",
+      end: "2026-08-31",
+      leads: 0,
+      customers: 0,
+      revenue: 0,
+      adSpend: 15000,
+      profit: 0,
+      ltv: null,
+    }
+    const busy = {
+      start: "2026-09-01",
+      end: "2026-09-30",
+      leads: 2,
+      customers: 1,
+      revenue: 170000,
+      adSpend: 38000,
+      profit: 70000,
+      ltv: 170000,
+    }
+
+    for (const metricId of ["cac", "cpl", "roas", "closeRate", "ltv"] as const) {
+      const points = buildChartPoints(metricId, [quiet, busy], null, "month")
+      expect(points[0]?.current).toBe(0)
+      expect(points[1]?.current).toBeGreaterThan(0)
+    }
+  })
+
   it("overlays before/after months by index in the chart series", () => {
     const data = getPerformanceDashboard({
       range: {
