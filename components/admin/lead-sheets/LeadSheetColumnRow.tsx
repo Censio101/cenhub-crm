@@ -20,7 +20,7 @@ import { ServiceIdsEditorDialog } from "@/components/admin/lead-sheets/ServiceId
 import { FIELD_TYPE_ICONS, fieldTypeLabelKey } from "@/components/admin/lead-sheets/field-type-meta"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { Button } from "@/components/ui/button"
-import { isColumnLocked } from "@/lib/lead-sheet/client-visibility"
+import { isCensioOnlyColumn, isColumnLocked } from "@/lib/lead-sheet/client-visibility"
 import { isInternalSheetNotesField } from "@/lib/lead-sheet/notes-field"
 import { columnDisplayLabel } from "@/lib/lead-sheet/column-display-label"
 import type { ResolvedLeadSheetConfig, ServiceIdsEditor } from "@/lib/lead-sheet/types"
@@ -119,7 +119,8 @@ function ColumnRowCard({
   const { t } = useLanguage()
   const label = columnDisplayLabel(col, t)
   const locked = isColumnLocked(col)
-  const hidden = !locked && Boolean(col.hiddenForClient)
+  const censioOnly = isCensioOnlyColumn(col)
+  const hidden = censioOnly || (!locked && Boolean(col.hiddenForClient))
   const TypeIcon = col.kind === "custom" ? FIELD_TYPE_ICONS[col.customField.fieldType] : null
   const serviceEditor =
     col.kind === "builtin" && col.builtinKey === "serviceIds"
@@ -185,7 +186,11 @@ function ColumnRowCard({
               </button>
             </>
           ) : null}
-          {hidden ? (
+          {censioOnly ? (
+            <span className="rounded bg-[#f3ebe3] px-1.5 py-px text-[10px] font-medium text-muted-foreground">
+              {t("leadSheetsAdminOnlyChip")}
+            </span>
+          ) : hidden ? (
             <span className="rounded bg-[#f3ebe3] px-1.5 py-px text-[10px] font-medium text-muted-foreground">
               {t("leadSheetsHiddenChip")}
             </span>
@@ -229,7 +234,7 @@ function ColumnRowCard({
             >
               <LockIcon className="size-3.5" aria-hidden />
             </span>
-          ) : canToggleHidden ? (
+          ) : canToggleHidden && !censioOnly ? (
             <Button
               type="button"
               variant="ghost"

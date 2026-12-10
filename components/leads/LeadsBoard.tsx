@@ -100,6 +100,7 @@ import {
 import { formatCurrencyDKK, formatPercentage } from "@/lib/performance/format"
 import { isServiceId, resolveServiceLabel } from "@/lib/performance/services"
 import { columnDisplayLabel } from "@/lib/lead-sheet/column-display-label"
+import { isCensioOnlyColumn } from "@/lib/lead-sheet/client-visibility"
 import { leadFormProgressText, sheetHasPartialSteps } from "@/lib/lead-sheet/form-steps"
 import { matchesFormFilter, type FormFilterValue } from "@/lib/leads/form-filter"
 import { leadSegmentLabelKey, leadStatusLabelKey } from "@/lib/lead-sheet/lead-labels"
@@ -1423,6 +1424,7 @@ export function LeadsTable({
           ) : null}
           {columns.map((col, index) => {
             const label = headerLabel(col)
+            const adminOnly = isCensioOnlyColumn(col)
             const sortable = isColumnSortable(col)
             const box = cellBox(col, index)
             const headInner = sortable ? (
@@ -1440,6 +1442,7 @@ export function LeadsTable({
                 key={col.id}
                 className={cn(
                   leadHeaderCellClass,
+                  adminOnly && "bg-[#5c4a32]",
                   columnLayout
                     ? cn(
                         "px-2",
@@ -1469,9 +1472,16 @@ export function LeadsTable({
                       )
                 )}
                 style={columnLayout ? box.style : undefined}
-                title={label}
+                title={adminOnly ? `${label} — ${t("leadSheetsAdminOnlyChip")}` : label}
               >
-                {headInner}
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="min-w-0 flex-1">{headInner}</span>
+                  {adminOnly ? (
+                    <span className="shrink-0 rounded bg-amber-200 px-1 py-px text-[9px] font-bold uppercase tracking-wide text-amber-950">
+                      {t("leadSheetsAdminOnlyMark")}
+                    </span>
+                  ) : null}
+                </span>
               </TableHead>
             )
           })}

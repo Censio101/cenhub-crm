@@ -7,6 +7,21 @@ import {
   type ResolvedLeadSheetConfig,
 } from "@/lib/lead-sheet/types"
 
+/**
+ * Webhook fields about where a lead came from. Censio admins see them.
+ * Client admins and client users never do, even if a template marks the column visible.
+ */
+export const CENSIO_ONLY_LEAD_FIELD_KEYS = ["source", "campaign", "keyword"] as const
+
+export function isCensioOnlyLeadField(fieldKey: string): boolean {
+  const key = fieldKey.trim().toLowerCase()
+  return (CENSIO_ONLY_LEAD_FIELD_KEYS as readonly string[]).includes(key)
+}
+
+export function isCensioOnlyColumn(column: LeadSheetTemplateColumn): boolean {
+  return column.kind === "custom" && isCensioOnlyLeadField(column.customField.fieldKey)
+}
+
 /** Stable id of a column inside `organizations.hidden_column_keys`. */
 export function columnVisibilityKey(column: LeadSheetTemplateColumn): string {
   return column.kind === "builtin"
@@ -46,6 +61,24 @@ export function visibleColumnsForClient(
   }
 }
 
+/**
+ * Dashboard columns for this viewer. Client admins and client users never receive the
+ * Google Ads source columns. A Censio admin does, even when the template hides them.
+ */
+export function visibleColumnsForViewer(
+  config: ResolvedLeadSheetConfig,
+  clientHiddenKeys: readonly string[],
+  censioAdmin: boolean
+): ResolvedLeadSheetConfig {
+  return {
+    ...config,
+    columns: activeSheetColumns(config).filter((column) => {
+      if (isCensioOnlyColumn(column)) return censioAdmin
+      return !columnVisibility(column, clientHiddenKeys).hidden
+    }),
+  }
+}
+
 /** Custom field keys the client must not see (for stripping values out of API responses). */
 export function hiddenCustomFieldKeys(
   config: ResolvedLeadSheetConfig,
@@ -57,6 +90,21 @@ export function hiddenCustomFieldKeys(
         column.kind === "custom" && columnVisibility(column, clientHiddenKeys).hidden
     )
     .map((column) => column.customField.fieldKey)
+}
+
+/** Custom field keys this viewer must not receive. */
+export function hiddenCustomFieldKeysForViewer(
+  config: ResolvedLeadSheetConfig,
+  clientHiddenKeys: readonly string[],
+  censioAdmin: boolean
+): string[] {
+  const hidden = new Set(hiddenCustomFieldKeys(config, clientHiddenKeys))
+  for (const column of config.columns) {
+    if (column.kind !== "custom" || !isCensioOnlyLeadField(column.customField.fieldKey)) continue
+    if (censioAdmin) hidden.delete(column.customField.fieldKey)
+    else hidden.add(column.customField.fieldKey)
+  }
+  return [...hidden]
 }
 
 /**

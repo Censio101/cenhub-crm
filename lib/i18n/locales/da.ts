@@ -2015,6 +2015,8 @@ const daMessages = {
   leadSheetsHideFromClient: "Skjul på klientens dashboard",
   leadSheetsShowToClient: "Vis på klientens dashboard",
   leadSheetsHiddenChip: "Skjult for klient",
+  leadSheetsAdminOnlyChip: "Kun Censio-administratorer",
+  leadSheetsAdminOnlyMark: "Admin",
   leadSheetsServiceIdsEditorLabel: "Ydelser-kolonne",
   leadSheetsServiceIdsEditorPicker: "Dropdown",
   leadSheetsServiceIdsEditorText: "Tekst",

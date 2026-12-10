@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest"
 import {
   columnVisibility,
   hiddenCustomFieldKeys,
+  hiddenCustomFieldKeysForViewer,
   sanitizeClientHiddenKeys,
   visibleColumnsForClient,
+  visibleColumnsForViewer,
 } from "@/lib/lead-sheet/client-visibility"
 import type { LeadSheetTemplateColumn, ResolvedLeadSheetConfig } from "@/lib/lead-sheet/types"
 
@@ -78,6 +80,48 @@ describe("columnVisibility", () => {
       hidden: false,
       locked: true,
     })
+  })
+})
+
+describe("Google Ads columns", () => {
+  const sheet: ResolvedLeadSheetConfig = {
+    ...config,
+    columns: [builtin("fullName"), custom("source"), custom("campaign"), custom("keyword"), custom("budget")],
+  }
+
+  it("hides source, campaign and keyword from client admins and client users", () => {
+    const visible = visibleColumnsForViewer(sheet, [], false).columns
+    expect(visible.map((c) => (c.kind === "custom" ? c.customField.fieldKey : c.builtinKey))).toEqual([
+      "fullName",
+      "budget",
+    ])
+    expect(hiddenCustomFieldKeysForViewer(sheet, [], false).sort()).toEqual([
+      "campaign",
+      "keyword",
+      "source",
+    ])
+  })
+
+  it("shows those columns to a Censio admin, even when the template hides them", () => {
+    const hiddenSheet: ResolvedLeadSheetConfig = {
+      ...sheet,
+      columns: [
+        builtin("fullName"),
+        custom("source", true),
+        custom("campaign", true),
+        custom("keyword", true),
+        custom("budget"),
+      ],
+    }
+    const visible = visibleColumnsForViewer(hiddenSheet, [], true).columns
+    expect(visible.map((c) => (c.kind === "custom" ? c.customField.fieldKey : c.builtinKey))).toEqual([
+      "fullName",
+      "source",
+      "campaign",
+      "keyword",
+      "budget",
+    ])
+    expect(hiddenCustomFieldKeysForViewer(hiddenSheet, [], true)).toEqual([])
   })
 })
 

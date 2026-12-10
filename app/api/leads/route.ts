@@ -46,7 +46,9 @@ export async function GET() {
 
     const [allLeads, { hiddenCustomKeys, visible }] = await Promise.all([
       listLeadsForOrganization(supabase, ctx.organization.id),
-      resolveClientDashboardSheet(supabase, ctx.organization.id),
+      resolveClientDashboardSheet(supabase, ctx.organization.id, {
+        censioAdmin: ctx.role === "censio_admin",
+      }),
     ])
     // Values of hidden custom columns never leave the server.
     const leads = allLeads.map((lead) => stripHiddenCustomFields(lead, hiddenCustomKeys))
@@ -106,7 +108,8 @@ export async function POST(request: Request) {
     // Validate against what the client can see: hidden required columns must not block them.
     const { visible: leadSheet, hiddenCustomKeys } = await resolveClientDashboardSheet(
       supabase,
-      ctx.organization.id
+      ctx.organization.id,
+      { censioAdmin: ctx.role === "censio_admin" }
     )
     const normalized = sanitizeNewLeadCustomFields(input.customFields, leadSheet)
     if (normalized.error) {

@@ -2007,6 +2007,8 @@ export const en: Messages = {
   leadSheetsHideFromClient: "Hide from client dashboard",
   leadSheetsShowToClient: "Show on client dashboard",
   leadSheetsHiddenChip: "Hidden from client",
+  leadSheetsAdminOnlyChip: "Censio admins only",
+  leadSheetsAdminOnlyMark: "Admin",
   leadSheetsServiceIdsEditorLabel: "Services column input",
   leadSheetsServiceIdsEditorPicker: "Dropdown",
   leadSheetsServiceIdsEditorText: "Text",

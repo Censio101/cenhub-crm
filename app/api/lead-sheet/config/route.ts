@@ -19,7 +19,9 @@ export async function GET() {
 
     // Only the columns this client should see; hidden ones stay in the backend.
     const [{ visible }, services, funnels] = await Promise.all([
-      resolveClientDashboardSheet(supabase, ctx.organization.id),
+      resolveClientDashboardSheet(supabase, ctx.organization.id, {
+        censioAdmin: ctx.role === "censio_admin",
+      }),
       // The organization is already authorised above; the service tables are server-only.
       resolveOrganizationServices(createAdminClient(), ctx.organization.id),
       listLeadFunnelsForOrganization(createAdminClient(), ctx.organization.id),

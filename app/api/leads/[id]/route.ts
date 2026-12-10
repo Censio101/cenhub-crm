@@ -43,7 +43,8 @@ export async function PATCH(request: Request, context: RouteContext) {
     // Edits are checked against the visible columns: a client cannot change a hidden field.
     const { visible: leadSheet, hiddenCustomKeys } = await resolveClientDashboardSheet(
       supabase,
-      session.organization.id
+      session.organization.id,
+      { censioAdmin: session.role === "censio_admin" }
     )
 
     const admin = createAdminClient()

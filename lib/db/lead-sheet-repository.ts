@@ -9,9 +9,9 @@ import {
 import { assertRequiredBuiltinsPresent } from "@/lib/lead-sheet/validate"
 import {
   columnVisibilityKey,
-  hiddenCustomFieldKeys,
   isColumnLocked,
-  visibleColumnsForClient,
+  hiddenCustomFieldKeysForViewer,
+  visibleColumnsForViewer,
 } from "@/lib/lead-sheet/client-visibility"
 import { parseFormStepsTotal } from "@/lib/lead-sheet/form-steps"
 import {
@@ -177,19 +177,21 @@ export async function setTemplateCategoryIds(
  */
 export async function resolveClientDashboardSheet(
   supabase: SupabaseClient,
-  organizationId: string
+  organizationId: string,
+  options?: { censioAdmin?: boolean }
 ): Promise<{
   visible: ResolvedLeadSheetConfig | null
   hiddenCustomKeys: string[]
 }> {
+  const censioAdmin = Boolean(options?.censioAdmin)
   const [full, clientHiddenKeys] = await Promise.all([
     resolveLeadSheetForOrganization(supabase, organizationId),
     getOrganizationHiddenColumnKeys(supabase, organizationId),
   ])
   if (!full) return { visible: null, hiddenCustomKeys: [] }
   return {
-    visible: visibleColumnsForClient(full, clientHiddenKeys),
-    hiddenCustomKeys: hiddenCustomFieldKeys(full, clientHiddenKeys),
+    visible: visibleColumnsForViewer(full, clientHiddenKeys, censioAdmin),
+    hiddenCustomKeys: hiddenCustomFieldKeysForViewer(full, clientHiddenKeys, censioAdmin),
   }
 }
 
