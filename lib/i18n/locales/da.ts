@@ -825,12 +825,15 @@ const daMessages = {
   accessRemindersSettingsButton: "Indstillinger",
   accessRemindersSettingsTitle: "Tidsintervaller for påmindelser",
   accessRemindersSettingsSubtitle: "Gælder for hele workspace. Kun nye adgange efter go-live-datoen.",
-  accessRemindersLoginDaysLabel: "Dage før login-påmindelse",
-  accessRemindersLoginDaysHelp: "Efter adgangskode er udstedt, hvis personen aldrig har logget ind.",
-  accessRemindersInviteReminderDaysLabel: "Dage før invitations-påmindelse",
-  accessRemindersInviteReminderDaysHelp: "Efter invitation er sendt, mens linket stadig er gyldigt.",
-  accessRemindersInviteLifetimeDaysLabel: "Invitationens levetid (dage)",
-  accessRemindersInviteLifetimeDaysHelp: "Linket udløber efter dette antal dage (skal være længere end påmindelsen).",
+  accessRemindersLoginDaysLabel: "Hverdage før login-påmindelse",
+  accessRemindersLoginDaysHelp:
+    "Hverdage efter adgangskoden er udstedt, hvis personen aldrig har logget ind. Lørdag og søndag tæller ikke. Mailen sendes kl. 08.00 dansk tid.",
+  accessRemindersInviteReminderDaysLabel: "Hverdage før invitations-påmindelse",
+  accessRemindersInviteReminderDaysHelp:
+    "Hverdage efter invitationen er sendt, mens linket stadig er gyldigt. Lørdag og søndag tæller ikke. Mailen sendes kl. 08.00 dansk tid.",
+  accessRemindersInviteLifetimeDaysLabel: "Invitationens levetid (hverdage)",
+  accessRemindersInviteLifetimeDaysHelp:
+    "Linket udløber kl. 08.00 dansk tid efter dette antal hverdage. Skal være længere end påmindelsen.",
   accessRemindersEligibleAfter: "Gælder kun adgange oprettet eller genudstedt efter {date}.",
   accessRemindersDaysInvalid: "Angiv hele tal for alle felter.",
   integrationsAccessRemindersEditOnUsers: "Rediger på Brugere",

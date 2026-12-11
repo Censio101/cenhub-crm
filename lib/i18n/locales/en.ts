@@ -822,13 +822,15 @@ export const en: Messages = {
   accessRemindersSettingsButton: "Settings",
   accessRemindersSettingsTitle: "Reminder timing",
   accessRemindersSettingsSubtitle: "Applies workspace-wide. Only for new access after the go-live date.",
-  accessRemindersLoginDaysLabel: "Days before login reminder",
-  accessRemindersLoginDaysHelp: "After a password was issued, if they have never signed in.",
-  accessRemindersInviteReminderDaysLabel: "Days before invitation reminder",
-  accessRemindersInviteReminderDaysHelp: "After the invite was sent, while the link is still valid.",
-  accessRemindersInviteLifetimeDaysLabel: "Invitation lifetime (days)",
+  accessRemindersLoginDaysLabel: "Weekdays before login reminder",
+  accessRemindersLoginDaysHelp:
+    "Weekdays after a password was issued, if they have never signed in. Saturday and Sunday do not count. The email is sent at 08:00 Danish time.",
+  accessRemindersInviteReminderDaysLabel: "Weekdays before invitation reminder",
+  accessRemindersInviteReminderDaysHelp:
+    "Weekdays after the invite was sent, while the link is still valid. Saturday and Sunday do not count. The email is sent at 08:00 Danish time.",
+  accessRemindersInviteLifetimeDaysLabel: "Invitation lifetime (weekdays)",
   accessRemindersInviteLifetimeDaysHelp:
-    "The link expires after this many days (must be longer than the reminder delay).",
+    "The link expires at 08:00 Danish time after this many weekdays. Must be longer than the reminder delay.",
   accessRemindersEligibleAfter: "Only applies to access created or re-issued after {date}.",
   accessRemindersDaysInvalid: "Enter whole numbers for all fields.",
   integrationsAccessRemindersEditOnUsers: "Edit on Users",

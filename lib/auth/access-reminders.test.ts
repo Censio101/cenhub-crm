@@ -6,6 +6,7 @@ import {
   DEFAULT_LOGIN_REMINDER_DAYS,
   toAccessReminderPolicy,
 } from "@/lib/admin/access-reminder-settings"
+import { businessMorning, copenhagenAt } from "@/lib/auth/danish-business-time"
 import {
   credentialsIssuedMetadata,
   defaultAccessReminderPolicyForTests,
@@ -17,12 +18,10 @@ import {
   type AccessReminderView,
 } from "@/lib/auth/access-reminders"
 
-const NOW = new Date("2026-06-10T12:00:00.000Z")
-const MS_PER_DAY = 24 * 60 * 60 * 1000
-
-function hoursBefore(ms: number): string {
-  return new Date(NOW.getTime() - ms).toISOString()
-}
+const FRIDAY_AFTERNOON = copenhagenAt(2026, 6, 5, 15)
+const MONDAY_MORNING = copenhagenAt(2026, 6, 8, 8)
+const TUESDAY_MORNING = copenhagenAt(2026, 6, 9, 8)
+const SATURDAY_MORNING = copenhagenAt(2026, 6, 6, 8)
 
 function view(patch: Partial<AccessReminderView> = {}): AccessReminderView {
   return {
@@ -80,74 +79,66 @@ describe("isUserEligibleForAccessReminders", () => {
 
 describe("isInviteExpired", () => {
   it("leaves older invites without an expiry time open", () => {
-    expect(isInviteExpired({ invite_redeem_token_hash: "abc" }, NOW)).toBe(false)
+    expect(isInviteExpired({ invite_redeem_token_hash: "abc" }, MONDAY_MORNING)).toBe(false)
   })
 
-  it("expires when invite_expires_at has passed", () => {
-    const metadata = inviteIssuedMetadata({}, "hash", DEFAULT_INVITE_LIFETIME_DAYS, NOW)
-    const sent = Date.parse(metadata.invite_sent_at as string)
-    const lifetimeMs = DEFAULT_INVITE_LIFETIME_DAYS * MS_PER_DAY
-    expect(isInviteExpired(metadata, new Date(sent + lifetimeMs - 1))).toBe(false)
-    expect(isInviteExpired(metadata, new Date(sent + lifetimeMs))).toBe(true)
+  it("expires at 08:00 Copenhagen on the lifetime weekday", () => {
+    const metadata = inviteIssuedMetadata({}, "hash", DEFAULT_INVITE_LIFETIME_DAYS, FRIDAY_AFTERNOON)
+    const expiresAt = Date.parse(metadata.invite_expires_at as string)
+    expect(metadata.invite_expires_at).toBe(
+      businessMorning(FRIDAY_AFTERNOON, DEFAULT_INVITE_LIFETIME_DAYS).toISOString()
+    )
+    expect(isInviteExpired(metadata, new Date(expiresAt - 1))).toBe(false)
+    expect(isInviteExpired(metadata, new Date(expiresAt))).toBe(true)
   })
 })
 
 describe("isInviteReminderDue", () => {
-  const policy = defaultAccessReminderPolicyForTests(NOW)
+  const policy = defaultAccessReminderPolicyForTests(MONDAY_MORNING)
 
-  it("is due after invite reminder days, and not after expiry", () => {
-    const sentAt = hoursBefore(policy.inviteReminderAfterMs)
-    const expiresAt = new Date(NOW.getTime() + MS_PER_DAY).toISOString()
+  it("is due at 08:00 on the reminder weekday, and not on Saturday or after expiry", () => {
     const open = view({
-      createdAt: sentAt,
+      createdAt: FRIDAY_AFTERNOON.toISOString(),
       metadata: {
         invite_redeem_token_hash: "hash",
-        invite_sent_at: sentAt,
-        invite_expires_at: expiresAt,
+        invite_sent_at: FRIDAY_AFTERNOON.toISOString(),
+        invite_expires_at: TUESDAY_MORNING.toISOString(),
       },
     })
-    expect(isInviteReminderDue(open, policy, NOW)).toBe(true)
-
-    const tooSoon = view({
-      createdAt: sentAt,
-      metadata: {
-        ...open.metadata,
-        invite_sent_at: hoursBefore(policy.inviteReminderAfterMs - 60_000),
-      },
-    })
-    expect(isInviteReminderDue(tooSoon, policy, NOW)).toBe(false)
+    expect(isInviteReminderDue(open, policy, MONDAY_MORNING)).toBe(true)
+    expect(isInviteReminderDue(open, policy, SATURDAY_MORNING)).toBe(false)
+    expect(isInviteReminderDue(open, policy, copenhagenAt(2026, 6, 8, 7))).toBe(false)
 
     const expired = view({
-      createdAt: sentAt,
+      createdAt: FRIDAY_AFTERNOON.toISOString(),
       metadata: {
         ...open.metadata,
-        invite_expires_at: hoursBefore(1),
+        invite_expires_at: MONDAY_MORNING.toISOString(),
       },
     })
-    expect(isInviteReminderDue(expired, policy, NOW)).toBe(false)
+    expect(isInviteReminderDue(expired, policy, MONDAY_MORNING)).toBe(false)
   })
 
   it("sends only once and respects workspace disabled + grandfathering", () => {
-    const sentAt = hoursBefore(policy.inviteReminderAfterMs)
     const due = view({
-      createdAt: sentAt,
+      createdAt: FRIDAY_AFTERNOON.toISOString(),
       metadata: {
         invite_redeem_token_hash: "hash",
-        invite_sent_at: sentAt,
-        invite_expires_at: new Date(NOW.getTime() + MS_PER_DAY).toISOString(),
+        invite_sent_at: FRIDAY_AFTERNOON.toISOString(),
+        invite_expires_at: TUESDAY_MORNING.toISOString(),
       },
     })
     const alreadySent = view({
       ...due,
       metadata: {
         ...due.metadata,
-        invite_reminder_sent_at: hoursBefore(60_000),
+        invite_reminder_sent_at: MONDAY_MORNING.toISOString(),
       },
     })
-    expect(isInviteReminderDue(alreadySent, policy, NOW)).toBe(false)
+    expect(isInviteReminderDue(alreadySent, policy, MONDAY_MORNING)).toBe(false)
 
     const disabledPolicy = { ...policy, enabled: false }
-    expect(isInviteReminderDue(due, disabledPolicy, NOW)).toBe(false)
+    expect(isInviteReminderDue(due, disabledPolicy, MONDAY_MORNING)).toBe(false)
 
     const strictPolicy = policyWithCutoff(new Date("2026-06-09T00:00:00.000Z"))
     const grandfathered = view({
@@ -155,59 +146,62 @@ describe("isInviteReminderDue", () => {
       metadata: {
         invite_redeem_token_hash: "hash",
         invite_sent_at: "2020-01-01T00:00:00.000Z",
-        invite_expires_at: new Date(NOW.getTime() + MS_PER_DAY).toISOString(),
+        invite_expires_at: TUESDAY_MORNING.toISOString(),
       },
     })
-    expect(isInviteReminderDue(grandfathered, strictPolicy, NOW)).toBe(false)
+    expect(isInviteReminderDue(grandfathered, strictPolicy, MONDAY_MORNING)).toBe(false)
   })
 })
 
 describe("isLoginReminderDue", () => {
-  const policy = defaultAccessReminderPolicyForTests(NOW)
+  const policy = defaultAccessReminderPolicyForTests(TUESDAY_MORNING)
 
-  it("is due after login reminder days if they never signed in", () => {
-    const issuedAt = hoursBefore(policy.loginReminderAfterMs)
+  it("is due at 08:00 on the second weekday, not the morning before and not if they signed in", () => {
     const due = view({
-      createdAt: issuedAt,
-      metadata: { credentials_issued_at: issuedAt },
+      createdAt: FRIDAY_AFTERNOON.toISOString(),
+      metadata: { credentials_issued_at: FRIDAY_AFTERNOON.toISOString() },
     })
-    expect(isLoginReminderDue(due, policy, NOW)).toBe(true)
+    expect(isLoginReminderDue(due, policy, TUESDAY_MORNING)).toBe(true)
+    expect(isLoginReminderDue(due, policy, MONDAY_MORNING)).toBe(false)
+    expect(isLoginReminderDue(due, policy, SATURDAY_MORNING)).toBe(false)
+    expect(isLoginReminderDue(due, policy, copenhagenAt(2026, 6, 13, 8))).toBe(false)
 
-    const early = view({
-      createdAt: issuedAt,
-      metadata: { credentials_issued_at: hoursBefore(policy.loginReminderAfterMs - 60_000) },
+    const weekendIssue = view({
+      createdAt: SATURDAY_MORNING.toISOString(),
+      metadata: { credentials_issued_at: SATURDAY_MORNING.toISOString() },
     })
-    expect(isLoginReminderDue(early, policy, NOW)).toBe(false)
+    const oneWeekday = { ...policy, loginReminderDays: 1 }
+    expect(isLoginReminderDue(weekendIssue, oneWeekday, MONDAY_MORNING)).toBe(false)
+    expect(isLoginReminderDue(weekendIssue, oneWeekday, TUESDAY_MORNING)).toBe(true)
 
     const signedIn = view({
       ...due,
-      lastSignInAt: hoursBefore(60_000),
+      lastSignInAt: MONDAY_MORNING.toISOString(),
     })
-    expect(isLoginReminderDue(signedIn, policy, NOW)).toBe(false)
+    expect(isLoginReminderDue(signedIn, policy, TUESDAY_MORNING)).toBe(false)
   })
 
-  it("skips without credentials, second send, disabled workspace, and grandfathered users", () => {
-    expect(isLoginReminderDue(view(), policy, NOW)).toBe(false)
+  it("skips without credentials, a second send, a disabled workspace, and grandfathered users", () => {
+    expect(isLoginReminderDue(view(), policy, TUESDAY_MORNING)).toBe(false)
 
-    const issuedAt = hoursBefore(policy.loginReminderAfterMs)
     const alreadySent = view({
-      createdAt: issuedAt,
+      createdAt: FRIDAY_AFTERNOON.toISOString(),
       metadata: {
-        credentials_issued_at: issuedAt,
-        login_reminder_sent_at: hoursBefore(60_000),
+        credentials_issued_at: FRIDAY_AFTERNOON.toISOString(),
+        login_reminder_sent_at: TUESDAY_MORNING.toISOString(),
       },
     })
-    expect(isLoginReminderDue(alreadySent, policy, NOW)).toBe(false)
+    expect(isLoginReminderDue(alreadySent, policy, TUESDAY_MORNING)).toBe(false)
 
     const disabledPolicy = { ...policy, enabled: false }
     const due = view({
-      createdAt: issuedAt,
-      metadata: { credentials_issued_at: issuedAt },
+      createdAt: FRIDAY_AFTERNOON.toISOString(),
+      metadata: { credentials_issued_at: FRIDAY_AFTERNOON.toISOString() },
     })
-    expect(isLoginReminderDue(due, disabledPolicy, NOW)).toBe(false)
+    expect(isLoginReminderDue(due, disabledPolicy, TUESDAY_MORNING)).toBe(false)
 
     const strictPolicy = policyWithCutoff(new Date("2026-06-09T00:00:00.000Z"))
-    expect(isLoginReminderDue(due, strictPolicy, NOW)).toBe(false)
+    expect(isLoginReminderDue(due, strictPolicy, TUESDAY_MORNING)).toBe(false)
   })
 })
 
@@ -219,26 +213,24 @@ describe("metadata helpers", () => {
         invite_sent_at: "2026-06-01T00:00:00.000Z",
         login_reminder_sent_at: "2026-06-02T00:00:00.000Z",
       },
-      NOW
+      FRIDAY_AFTERNOON
     )
-    expect(metadata.credentials_issued_at).toBe(NOW.toISOString())
+    expect(metadata.credentials_issued_at).toBe(FRIDAY_AFTERNOON.toISOString())
     expect(metadata.password_setup_complete).toBe(true)
     expect(metadata.invite_redeem_token_hash).toBeNull()
     expect(metadata.login_reminder_sent_at).toBeNull()
   })
 
-  it("opens an invite window from lifetime days and clears a previous reminder", () => {
+  it("expires the invite on the lifetime weekday morning and clears a previous reminder", () => {
     const metadata = inviteIssuedMetadata(
       { invite_reminder_sent_at: "2026-06-01T00:00:00.000Z" },
       "new-hash",
       DEFAULT_INVITE_LIFETIME_DAYS,
-      NOW
+      FRIDAY_AFTERNOON
     )
     expect(metadata.invite_redeem_token_hash).toBe("new-hash")
-    expect(metadata.invite_sent_at).toBe(NOW.toISOString())
-    expect(metadata.invite_expires_at).toBe(
-      new Date(NOW.getTime() + DEFAULT_INVITE_LIFETIME_DAYS * MS_PER_DAY).toISOString()
-    )
+    expect(metadata.invite_sent_at).toBe(FRIDAY_AFTERNOON.toISOString())
+    expect(metadata.invite_expires_at).toBe(TUESDAY_MORNING.toISOString())
     expect(metadata.invite_reminder_sent_at).toBeNull()
   })
 })

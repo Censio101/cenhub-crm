@@ -10,27 +10,29 @@ describe("shouldBlockOutboundEmail", () => {
     "NODE_ENV",
     "NEXT_PUBLIC_SUPABASE_URL",
   ] as const
+  const env = process.env as Record<string, string | undefined>
   const snapshot: Partial<Record<(typeof keys)[number], string | undefined>> = {}
 
+  function setEnv(key: (typeof keys)[number], value: string | undefined) {
+    if (value === undefined) delete env[key]
+    else env[key] = value
+  }
+
   function saveEnv() {
-    for (const key of keys) snapshot[key] = process.env[key]
+    for (const key of keys) snapshot[key] = env[key]
   }
 
   function asProduction() {
     saveEnv()
-    delete process.env.CRM_BLOCK_OUTBOUND_EMAIL
-    delete process.env.CRM_APP_ENV
-    delete process.env.NEXT_PUBLIC_SUPABASE_URL
-    process.env.NODE_ENV = "production"
-    process.env.VERCEL_ENV = "production"
+    setEnv("CRM_BLOCK_OUTBOUND_EMAIL", undefined)
+    setEnv("CRM_APP_ENV", undefined)
+    setEnv("NEXT_PUBLIC_SUPABASE_URL", undefined)
+    setEnv("NODE_ENV", "production")
+    setEnv("VERCEL_ENV", "production")
   }
 
   afterEach(() => {
-    for (const key of keys) {
-      const value = snapshot[key]
-      if (value === undefined) delete process.env[key]
-      else process.env[key] = value
-    }
+    for (const key of keys) setEnv(key, snapshot[key])
   })
 
   it("allows only the live Vercel production app", () => {
@@ -40,33 +42,33 @@ describe("shouldBlockOutboundEmail", () => {
 
   it("blocks local development, staging, preview, and a staging database", () => {
     asProduction()
-    process.env.CRM_APP_ENV = "development"
+    setEnv("CRM_APP_ENV", "development")
     expect(shouldBlockOutboundEmail()).toBe(true)
 
-    delete process.env.CRM_APP_ENV
-    process.env.CRM_APP_ENV = "staging"
+    setEnv("CRM_APP_ENV", undefined)
+    setEnv("CRM_APP_ENV", "staging")
     expect(shouldBlockOutboundEmail()).toBe(true)
 
-    delete process.env.CRM_APP_ENV
-    process.env.VERCEL_ENV = "preview"
+    setEnv("CRM_APP_ENV", undefined)
+    setEnv("VERCEL_ENV", "preview")
     expect(shouldBlockOutboundEmail()).toBe(true)
 
-    process.env.VERCEL_ENV = "production"
-    process.env.NODE_ENV = "development"
+    setEnv("VERCEL_ENV", "production")
+    setEnv("NODE_ENV", "development")
     expect(shouldBlockOutboundEmail()).toBe(true)
 
-    process.env.NODE_ENV = "production"
-    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://jyqujippulfaixfawuuc.supabase.co"
+    setEnv("NODE_ENV", "production")
+    setEnv("NEXT_PUBLIC_SUPABASE_URL", "https://jyqujippulfaixfawuuc.supabase.co")
     expect(shouldBlockOutboundEmail()).toBe(true)
 
-    delete process.env.NEXT_PUBLIC_SUPABASE_URL
-    delete process.env.VERCEL_ENV
+    setEnv("NEXT_PUBLIC_SUPABASE_URL", undefined)
+    setEnv("VERCEL_ENV", undefined)
     expect(shouldBlockOutboundEmail()).toBe(true)
   })
 
   it("blocks when CRM_BLOCK_OUTBOUND_EMAIL=1", () => {
     asProduction()
-    process.env.CRM_BLOCK_OUTBOUND_EMAIL = "1"
+    setEnv("CRM_BLOCK_OUTBOUND_EMAIL", "1")
     expect(shouldBlockOutboundEmail()).toBe(true)
   })
 })

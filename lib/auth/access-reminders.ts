@@ -1,4 +1,5 @@
 import type { AccessReminderPolicy } from "@/lib/admin/access-reminder-settings"
+import { businessMorning, isBusinessMorningReached } from "@/lib/auth/danish-business-time"
 import {
   DEFAULT_INVITE_LIFETIME_DAYS,
   DEFAULT_INVITE_REMINDER_DAYS,
@@ -70,7 +71,8 @@ export function isLoginReminderDue(
   if (timestamp(user.metadata.login_reminder_sent_at) !== null) return false
   const issuedAt = timestamp(user.metadata.credentials_issued_at)
   if (issuedAt === null) return false
-  return now.getTime() - issuedAt >= policy.loginReminderAfterMs
+  const morning = businessMorning(new Date(issuedAt), policy.loginReminderDays)
+  return isBusinessMorningReached(now, morning)
 }
 
 export function isInviteReminderDue(
@@ -87,7 +89,8 @@ export function isInviteReminderDue(
   const expiresAt = timestamp(user.metadata.invite_expires_at)
   if (sentAt === null || expiresAt === null) return false
   if (now.getTime() >= expiresAt) return false
-  return now.getTime() - sentAt >= policy.inviteReminderAfterMs
+  const morning = businessMorning(new Date(sentAt), policy.inviteReminderDays)
+  return isBusinessMorningReached(now, morning)
 }
 
 export function credentialsIssuedMetadata(
@@ -112,12 +115,11 @@ export function inviteIssuedMetadata(
   inviteLifetimeDays: number,
   now: Date = new Date()
 ): Record<string, unknown> {
-  const lifetimeMs = inviteLifetimeDays * 24 * 60 * 60 * 1000
   return {
     ...(existing ?? {}),
     invite_redeem_token_hash: hash,
     invite_sent_at: now.toISOString(),
-    invite_expires_at: new Date(now.getTime() + lifetimeMs).toISOString(),
+    invite_expires_at: businessMorning(now, inviteLifetimeDays).toISOString(),
     invite_reminder_sent_at: null,
   }
 }

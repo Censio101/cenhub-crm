@@ -8,6 +8,7 @@ import {
   isLoginReminderDue,
   type AccessReminderView,
 } from "@/lib/auth/access-reminders"
+import { isDanishWeekdaySendSlot } from "@/lib/auth/danish-business-time"
 import { createInviteRedeemToken } from "@/lib/auth/invite-redeem-token"
 import { sendInviteReminderEmail } from "@/lib/email/invite-reminder-email"
 import { sendLoginReminderEmail } from "@/lib/email/login-reminder-email"
@@ -86,6 +87,7 @@ export async function runAccessReminders(
     errors: 0,
   }
   if (!settings.mailConfigured || !policy.enabled || shouldBlockOutboundEmail()) return result
+  if (!isDanishWeekdaySendSlot(now)) return result
 
   const users = await listAuthUsers(admin)
   const due = users.filter((user) => {
@@ -120,10 +122,12 @@ export async function runAccessReminders(
       if (isInviteReminderDue(view, policy, now)) {
         const { token, hash } = createInviteRedeemToken()
         const actionLink = `${settings.inviteAcceptUrl}?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`
+        const expiresAt = view.metadata.invite_expires_at
         await sendInviteReminderEmail(settings, {
           to: email,
           actionLink,
           fullName,
+          expiresAt: typeof expiresAt === "string" ? expiresAt : null,
         })
 
         const metadata = metadataOf(user)
