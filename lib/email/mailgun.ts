@@ -13,12 +13,21 @@ export type SendMailInput = {
 
 export type SendMailResult = {
   messageId: string | null
+  blocked?: boolean
 }
 
 export async function sendMailWithMailgunSettings(
   settings: MailgunDeliverySettings,
   input: SendMailInput
 ): Promise<SendMailResult> {
+  if (shouldBlockOutboundEmail()) {
+    console.warn("[mailgun] outbound email blocked (local/staging)", {
+      to: input.to,
+      subject: input.subject,
+    })
+    return { messageId: null, blocked: true }
+  }
+
   const from = `${settings.mailFromName} <${settings.mailFrom}>`
   const body = new URLSearchParams({
     from,
@@ -73,7 +82,7 @@ export async function sendMailWithIntegrations(
   input: SendMailInput
 ): Promise<void> {
   if (shouldBlockOutboundEmail()) {
-    console.warn("[mailgun] outbound email blocked (staging/preview)", {
+    console.warn("[mailgun] outbound email blocked (local/staging)", {
       to: input.to,
       subject: input.subject,
     })

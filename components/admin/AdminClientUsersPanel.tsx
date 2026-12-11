@@ -10,6 +10,7 @@ import {
   UsersIcon,
 } from "lucide-react"
 
+import { AccessRemindersWorkspaceCard } from "@/components/admin/AccessRemindersWorkspaceCard"
 import { AdminInviteUserForm } from "@/components/admin/AdminInviteUserForm"
 import { useAdminClient } from "@/components/admin/AdminClientContext"
 import {
@@ -318,6 +319,8 @@ export function AdminClientUsersPanel() {
           void reload({ silent: true })
         }}
       />
+
+      <AccessRemindersWorkspaceCard />
 
       <section className={cn(adminSectionCardClass, "overflow-hidden")}>
         <div className="flex items-center gap-3 border-b border-[#e8e0d8] bg-[#faf8f6] px-5 py-3.5">

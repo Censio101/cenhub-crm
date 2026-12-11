@@ -185,6 +185,10 @@ export async function notifyNewLeadFromFunnelWebhook(
       text: message.text,
       replyTo,
     })
+    if (sent.blocked) {
+      await logSkipped(supabase, input, "outbound_blocked", recipients)
+      return
+    }
 
     await recordLeadNotifyDelivery(supabase, {
       organizationId: input.organizationId,

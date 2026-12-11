@@ -54,7 +54,9 @@ export function InviteAcceptForm() {
       }
 
       if (!response.ok) {
-        throw new Error(data.error ?? t("inviteAcceptError"))
+        throw new Error(
+          data.error === "invite_expired" ? t("loginInviteExpired") : t("inviteAcceptError")
+        )
       }
 
       if (data.alreadyActive && data.redirectUrl) {

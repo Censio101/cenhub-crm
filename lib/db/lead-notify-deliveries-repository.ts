@@ -14,6 +14,7 @@ export type LeadNotifySkipReason =
   | "duplicate_lead"
   | "stepped_form_disabled"
   | "step_merge"
+  | "outbound_blocked"
 
 export type LeadNotifyDeliveryRow = {
   id: string

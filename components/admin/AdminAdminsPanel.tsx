@@ -10,6 +10,7 @@ import {
   UsersIcon,
 } from "lucide-react"
 
+import { AccessRemindersWorkspaceCard } from "@/components/admin/AccessRemindersWorkspaceCard"
 import { AdminInviteUserForm } from "@/components/admin/AdminInviteUserForm"
 import { adminIconBoxClass, adminSectionCardClass } from "@/components/admin/admin-ui-styles"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
@@ -107,11 +108,12 @@ function AdminListRow({
   return (
     <li
       className={cn(
-        "flex items-center gap-3.5 rounded-xl border border-[#e8e0d8] bg-white px-4 py-3.5 transition-colors hover:border-[#d3c3b2] hover:bg-[#faf8f6]/40",
+        "grid gap-3 rounded-xl border border-[#e8e0d8] bg-white px-4 py-3.5 transition-colors hover:border-[#d3c3b2] hover:bg-[#faf8f6]/40",
         rowBusy && "opacity-70"
       )}
     >
-      <AdminAvatar adminId={admin.id} image={profileImage} initials={initials} />
+      <div className="flex items-center gap-3.5">
+        <AdminAvatar adminId={admin.id} image={profileImage} initials={initials} />
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -175,6 +177,7 @@ function AdminListRow({
             )}
           </Button>
         ) : null}
+      </div>
       </div>
     </li>
   )
@@ -290,6 +293,8 @@ export function AdminAdminsPanel() {
           void loadAdmins()
         }}
       />
+
+      <AccessRemindersWorkspaceCard />
 
       <section className={cn(adminSectionCardClass, "overflow-hidden")}>
         <div className="flex items-center justify-between gap-3 border-b border-[#e8e0d8] bg-[#faf8f6] px-5 py-3.5">

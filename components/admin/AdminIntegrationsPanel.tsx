@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useState } from "react"
 import { CopyIcon, LinkIcon, MailIcon, PlugZapIcon, SaveIcon, SendIcon } from "lucide-react"
 
+import { AccessRemindersWorkspaceCard } from "@/components/admin/AccessRemindersWorkspaceCard"
 import { OnboardingNotifyRecipientsPanel } from "@/components/admin/OnboardingNotifyRecipientsPanel"
 import {
   adminFieldClass,
@@ -451,6 +452,11 @@ export function AdminIntegrationsPanel() {
             initialEmails={savedNotifyEmails}
             mailConfigured={settings?.mailConfigured ?? false}
             onEmailsChange={setSavedNotifyEmails}
+          />
+
+          <AccessRemindersWorkspaceCard
+            variant="summary"
+            usersSettingsHref="/admin/admins"
           />
 
           <form className="grid gap-6" onSubmit={handleSave}>

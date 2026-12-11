@@ -1,5 +1,6 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js"
 
+import { credentialsIssuedMetadata } from "@/lib/auth/access-reminders"
 import { isPortalPasswordValid, PORTAL_PASSWORD_MIN_LENGTH } from "@/lib/auth/portal-access"
 import { anonymizeAccessEventsForUser } from "@/lib/admin/access-log"
 import { sendUserInviteEmail } from "@/lib/email/send-user-invite"
@@ -261,7 +262,9 @@ async function setAuthUserPassword(
   const { error } = await admin.auth.admin.updateUserById(userId, {
     password,
     email_confirm: true,
-    user_metadata: { ...(data.user?.user_metadata ?? {}), password_setup_complete: true },
+    user_metadata: credentialsIssuedMetadata(
+      (data.user?.user_metadata ?? {}) as Record<string, unknown>
+    ),
   })
   if (error) throw error
 }
@@ -327,7 +330,7 @@ export async function inviteOrCreateUser(
         email,
         password: input.password!,
         email_confirm: true,
-        user_metadata: { password_setup_complete: true },
+        user_metadata: credentialsIssuedMetadata({}),
       })
       if (error) throw error
       userId = data.user.id

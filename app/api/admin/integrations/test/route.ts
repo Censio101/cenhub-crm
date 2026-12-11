@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { loadWorkspaceIntegrations } from "@/lib/admin/workspace-integrations"
 import { adminErrorResponse, requireCensioAdmin } from "@/lib/auth/require-censio-admin"
+import { shouldBlockOutboundEmail } from "@/lib/env/deploy-target"
 import { sendMailWithIntegrations } from "@/lib/email/mailgun"
 import { createAdminClient } from "@/lib/supabase/admin"
 
@@ -22,6 +23,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Mailgun is not configured yet" },
         { status: 400 }
+      )
+    }
+
+    if (shouldBlockOutboundEmail()) {
+      return NextResponse.json(
+        { error: "Email is turned off on local and staging." },
+        { status: 403 }
       )
     }
 

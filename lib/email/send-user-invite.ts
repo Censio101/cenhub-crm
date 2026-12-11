@@ -1,6 +1,8 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js"
 
+import { loadAccessReminderPolicy } from "@/lib/admin/access-reminder-settings"
 import { loadWorkspaceIntegrations } from "@/lib/admin/workspace-integrations"
+import { inviteIssuedMetadata } from "@/lib/auth/access-reminders"
 import { createInviteRedeemToken } from "@/lib/auth/invite-redeem-token"
 import { sendInviteEmail } from "@/lib/email/invite-email"
 import type { UserRole } from "@/lib/db/types"
@@ -39,7 +41,10 @@ export async function sendUserInviteEmail(
   admin: SupabaseClient,
   input: SendUserInviteInput
 ): Promise<{ userId: string }> {
-  const settings = await loadWorkspaceIntegrations(admin)
+  const [settings, reminderPolicy] = await Promise.all([
+    loadWorkspaceIntegrations(admin),
+    loadAccessReminderPolicy(admin),
+  ])
 
   if (!settings.mailConfigured) {
     throw new Error(
@@ -79,10 +84,11 @@ export async function sendUserInviteEmail(
 
   const { token, hash } = createInviteRedeemToken()
   const { error: tokenError } = await admin.auth.admin.updateUserById(data.user.id, {
-    user_metadata: {
-      ...(data.user.user_metadata ?? {}),
-      invite_redeem_token_hash: hash,
-    },
+    user_metadata: inviteIssuedMetadata(
+      (data.user.user_metadata ?? {}) as Record<string, unknown>,
+      hash,
+      reminderPolicy.inviteLifetimeDays
+    ),
   })
   if (tokenError) throw tokenError
 

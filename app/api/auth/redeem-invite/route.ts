@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { loadWorkspaceIntegrations } from "@/lib/admin/workspace-integrations"
 import { consumeAuthRateLimit } from "@/lib/auth/auth-request-rate-limit"
 import { clientIp, hashClientIp } from "@/lib/auth/client-ip"
+import { isInviteExpired } from "@/lib/auth/access-reminders"
 import { inviteRedeemTokenMatches } from "@/lib/auth/invite-redeem-token"
 import { createAdminClient } from "@/lib/supabase/admin"
 
@@ -23,8 +24,13 @@ async function findUserByEmail(admin: ReturnType<typeof createAdminClient>, emai
 }
 
 async function clearRedeemToken(admin: ReturnType<typeof createAdminClient>, user: User) {
-  const metadata = { ...(user.user_metadata ?? {}) }
-  delete metadata.invite_redeem_token_hash
+  const metadata = {
+    ...(user.user_metadata ?? {}),
+    invite_redeem_token_hash: null,
+    invite_sent_at: null,
+    invite_expires_at: null,
+    invite_reminder_sent_at: null,
+  }
   const { error } = await admin.auth.admin.updateUserById(user.id, { user_metadata: metadata })
   if (error) throw error
 }
@@ -55,6 +61,10 @@ export async function POST(request: Request) {
     const user = await findUserByEmail(admin, email)
     if (!user || !inviteRedeemTokenMatches(user.user_metadata?.invite_redeem_token_hash, token)) {
       return NextResponse.json({ error: GENERIC_ERROR }, { status: 400 })
+    }
+
+    if (isInviteExpired((user.user_metadata ?? {}) as Record<string, unknown>)) {
+      return NextResponse.json({ error: "invite_expired" }, { status: 400 })
     }
 
     const isConfirmed = Boolean(user.email_confirmed_at ?? user.confirmed_at)

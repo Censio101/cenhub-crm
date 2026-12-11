@@ -78,13 +78,19 @@ export async function POST(_request: Request, context: RouteContext) {
       closingTemplate: settingsRow?.notify_closing_template,
     })
 
-    await sendMailWithMailgunSettings(mailgun, {
+    const sent = await sendMailWithMailgunSettings(mailgun, {
       to: recipients.join(", "),
       cc: cc.length > 0 ? cc.join(", ") : undefined,
       subject: `[Test] ${message.subject}`,
       html: message.html,
       text: message.text,
     })
+    if (sent.blocked) {
+      return NextResponse.json(
+        { error: "Email is turned off on local and staging." },
+        { status: 403 }
+      )
+    }
 
     return NextResponse.json({ ok: true })
   } catch (error) {

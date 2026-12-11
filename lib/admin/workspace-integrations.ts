@@ -21,6 +21,11 @@ export type WorkspaceIntegrationsRow = {
   auth_callback_path: string | null
   contact_form_url: string | null
   onboarding_notify_emails: string | null
+  access_reminders_enabled?: boolean | null
+  login_reminder_days?: number | null
+  invite_reminder_days?: number | null
+  invite_lifetime_days?: number | null
+  access_reminders_eligible_after?: string | null
   updated_at: string
 }
 
