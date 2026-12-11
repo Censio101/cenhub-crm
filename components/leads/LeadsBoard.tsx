@@ -1442,7 +1442,6 @@ export function LeadsTable({
                 key={col.id}
                 className={cn(
                   leadHeaderCellClass,
-                  adminOnly && "bg-[#5c4a32]",
                   columnLayout
                     ? cn(
                         "px-2",
