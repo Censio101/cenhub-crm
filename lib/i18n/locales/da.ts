@@ -1680,7 +1680,6 @@ const daMessages = {
   funnelMapNoSample:
     "Optag en prøve ovenfor for at vælge felter fra den. Indtil da kan du skrive stier.",
   funnelMapAuto: "Find automatisk",
-  funnelMapNone: "Ikke knyttet",
   funnelMapType: "Skriv en sti…",
   funnelMapSameName: "Bruger “{path}” fra dine data (samme navn)",
   funnelMapPositional: "afhænger af rækkefølge",
@@ -1688,6 +1687,7 @@ const daMessages = {
   funnelMapEmpty: "(tom)",
   funnelMapNotInSample: "Denne sti findes ikke i den aktuelle prøve.",
   funnelMapAddPart: "Tilføj felt",
+  funnelMapPick: "Vælg felt fra prøven",
   funnelMapRemovePart: "Fjern felt",
   funnelMapCombinedHint: "Felterne sættes sammen med et mellemrum.",
   funnelMapCombinedPreview: "Bliver til: {value}",

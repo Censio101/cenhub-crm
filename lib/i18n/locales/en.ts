@@ -1673,7 +1673,6 @@ export const en: Messages = {
   funnelMapNoSample:
     "Capture a sample above to pick fields from it. Until then you can type paths.",
   funnelMapAuto: "Auto-match",
-  funnelMapNone: "Not mapped",
   funnelMapType: "Type a path…",
   funnelMapSameName: "Uses “{path}” from your data (same name)",
   funnelMapPositional: "depends on order",
@@ -1681,6 +1680,7 @@ export const en: Messages = {
   funnelMapEmpty: "(empty)",
   funnelMapNotInSample: "This path is not in the current sample.",
   funnelMapAddPart: "Add field",
+  funnelMapPick: "Pick a field from the sample",
   funnelMapRemovePart: "Remove field",
   funnelMapCombinedHint: "The fields are joined with a space.",
   funnelMapCombinedPreview: "Becomes: {value}",
