@@ -44,6 +44,35 @@ describe("validateFunnelFieldMapping", () => {
     })
   })
 
+  it("accepts several paths combined into one field, and tidies them", () => {
+    expect(
+      validateFunnelFieldMapping({
+        fullName: " First Name  +  Last Name ",
+        leadDate: "submitted.date + submitted.time + ",
+      })
+    ).toEqual({
+      ok: true,
+      mapping: {
+        fullName: "First Name + Last Name",
+        leadDate: "submitted.date + submitted.time",
+      },
+    })
+  })
+
+  it("keeps service targets to one path, and checks every combined path", () => {
+    expect(validateFunnelFieldMapping({ serviceIds: "a + b" })).toMatchObject({ ok: false })
+    expect(validateFunnelFieldMapping({ "serviceIds.solar": "a + b" })).toMatchObject({
+      ok: false,
+    })
+    expect(validateFunnelFieldMapping({ fullName: "first + a..b" })).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("a..b"),
+    })
+    expect(validateFunnelFieldMapping({ fullName: "a + b + c + d + e" })).toMatchObject({
+      ok: false,
+    })
+  })
+
   it("accepts a mapping to a column that no longer exists so it can be cleaned up", () => {
     expect(validateFunnelFieldMapping({ "customFields.gone": "x" }).ok).toBe(true)
   })

@@ -23,6 +23,22 @@ describe("parseLeadDateTime", () => {
   })
 })
 
+describe("parseLeadDateTime with a separate time", () => {
+  it("reads a day and a time that were joined from two fields", () => {
+    expect(parseLeadDateTime("16-12-2026 14:30")).toEqual({ date: "2026-12-16", time: "14:30" })
+    expect(parseLeadDateTime("16.12.2026 14.30")).toEqual({ date: "2026-12-16", time: "14:30" })
+    expect(parseLeadDateTime("2026-12-16 2:30 PM")).toEqual({ date: "2026-12-16", time: "14:30" })
+    expect(parseLeadDateTime("2026-12-16 12:05 am")).toEqual({ date: "2026-12-16", time: "00:05" })
+  })
+
+  it("prefers the separate time over midnight inside an ISO day", () => {
+    expect(parseLeadDateTime("2026-12-16T00:00:00Z 14:30")).toEqual({
+      date: "2026-12-16",
+      time: "14:30",
+    })
+  })
+})
+
 describe("nowLeadDateTime", () => {
   it("uses the Copenhagen day and time", () => {
     // 22:30 UTC in summer is already the next day, 00:30, in Copenhagen.

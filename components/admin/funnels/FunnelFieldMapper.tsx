@@ -1,7 +1,14 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { AlertTriangleIcon, Loader2Icon, SparklesIcon, Trash2Icon } from "lucide-react"
+import {
+  AlertTriangleIcon,
+  Loader2Icon,
+  PlusIcon,
+  SparklesIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react"
 
 import { adminOutlineButtonClass } from "@/components/admin/admin-ui-styles"
 import { FunnelServiceValueMap } from "@/components/admin/funnels/FunnelServiceValueMap"
@@ -20,6 +27,7 @@ import {
 import {
   FUNNEL_SERVICE_TARGET_PREFIX,
   FUNNEL_TARGET_PREFIX,
+  canCombineFunnelSources,
   findDanglingCustomTargets,
   findDanglingServiceTargets,
   funnelServiceTargetSlug,
@@ -31,7 +39,14 @@ import {
   type WebhookServiceSpec,
 } from "@/lib/lead-sheet/webhook-spec"
 import { flattenPayloadPaths, suggestMappings, type PayloadPath } from "@/lib/leads/payload-paths"
-import { getByPath } from "@/lib/leads/source-path"
+import {
+  MAX_COMBINED_PATHS,
+  combinedPathParts,
+  getByPath,
+  joinCombinedPaths,
+  readMappedValue,
+  splitCombinedPaths,
+} from "@/lib/leads/source-path"
 import type { ServiceIdsEditor } from "@/lib/lead-sheet/types"
 import type { ClientService, Service } from "@/lib/services/types"
 
@@ -76,7 +91,7 @@ function mapPathPlaceholder(target: string): string {
 function cleaned(mapping: Mapping): Mapping {
   return Object.fromEntries(
     Object.entries(mapping)
-      .map(([target, source]) => [target, source.trim()] as const)
+      .map(([target, source]) => [target, joinCombinedPaths(splitCombinedPaths(source))] as const)
       .filter(([, source]) => source.length > 0)
   )
 }
@@ -158,6 +173,27 @@ export function FunnelFieldMapper({
     setError(null)
   }
 
+  function setPart(target: string, index: number, value: string) {
+    const parts = combinedPathParts(draft[target] ?? "")
+    parts[index] = value
+    setSource(target, joinCombinedPaths(parts))
+  }
+
+  function addPart(target: string) {
+    setSource(target, joinCombinedPaths([...combinedPathParts(draft[target] ?? ""), ""]))
+  }
+
+  function removePart(target: string, index: number) {
+    const parts = combinedPathParts(draft[target] ?? "")
+    parts.splice(index, 1)
+    setSource(target, joinCombinedPaths(parts))
+    setManual((currentSet) => {
+      const next = new Set(currentSet)
+      for (const key of currentSet) if (key.startsWith(`${target}#`)) next.delete(key)
+      return next
+    })
+  }
+
   function removeTarget(target: string) {
     setDraft((current) => {
       const next = { ...current }
@@ -234,22 +270,26 @@ export function FunnelFieldMapper({
     )
   }
 
-  function sourceControl(target: string, title: string) {
-    const current = draft[target] ?? ""
+  function sourceControl(target: string, index: number, current: string, title: string) {
+    const manualKey = `${target}#${index}`
     const listOk = target === "serviceIds"
     const known = current ? pathByKey.get(current) : undefined
-    const typing = !sample || manual.has(target) || (current !== "" && !known)
+    const typing = !sample || manual.has(manualKey) || (current !== "" && !known)
 
     if (typing) {
       return (
         <input
           className={inputClass}
           value={current}
-          placeholder={mapPathPlaceholder(target) || t("funnelMapPathPlaceholder")}
+          placeholder={
+            index === 0
+              ? mapPathPlaceholder(target) || t("funnelMapPathPlaceholder")
+              : t("funnelMapPathPlaceholder")
+          }
           spellCheck={false}
           autoComplete="off"
           aria-label={`${title}: ${t("funnelMapPathLabel")}`}
-          onChange={(e) => setSource(target, e.target.value)}
+          onChange={(e) => setPart(target, index, e.target.value)}
         />
       )
     }
@@ -259,10 +299,10 @@ export function FunnelFieldMapper({
         value={current || NONE}
         onValueChange={(value) => {
           if (value === MANUAL) {
-            setManual((currentSet) => new Set(currentSet).add(target))
+            setManual((currentSet) => new Set(currentSet).add(manualKey))
             return
           }
-          setSource(target, value === NONE || value == null ? "" : String(value))
+          setPart(target, index, value === NONE || value == null ? "" : String(value))
         }}
       >
         <SelectTrigger className="h-9 w-full min-w-0 rounded-lg border-[#d3c3b2] bg-white px-2.5 text-xs">
@@ -308,9 +348,17 @@ export function FunnelFieldMapper({
 
   function row(target: string, title: string, hint?: string, recommended?: boolean) {
     const current = draft[target] ?? ""
-    const value = current && sample ? getByPath(sample, current) : undefined
+    const parts = combinedPathParts(current)
+    const filled = parts.filter(Boolean)
+    const combined = filled.length > 1
+    const canAdd =
+      canCombineFunnelSources(target) &&
+      parts.length < MAX_COMBINED_PATHS &&
+      parts[parts.length - 1] !== ""
+    const value = filled.length > 0 && sample ? readMappedValue(sample, current) : undefined
+    const missingPart = sample ? filled.some((path) => getByPath(sample, path) === undefined) : false
     // The sender's own key with the same name is read as it is, even when it is not mapped.
-    const sameName = !current && sample ? pathByKey.get(target) : undefined
+    const sameName = filled.length === 0 && sample ? pathByKey.get(target) : undefined
     return (
       <div
         key={target}
@@ -328,13 +376,49 @@ export function FunnelFieldMapper({
           {hint ? <p className="truncate text-[11px] text-muted-foreground">{hint}</p> : null}
         </div>
         <div className="min-w-0 space-y-1">
-          {sourceControl(target, title)}
+          {parts.map((part, index) => (
+            <div key={index} className="flex min-w-0 items-center gap-1.5">
+              {index > 0 ? (
+                <span className="w-3 shrink-0 text-center text-xs font-semibold text-muted-foreground">
+                  +
+                </span>
+              ) : null}
+              <div className="min-w-0 flex-1">{sourceControl(target, index, part, title)}</div>
+              {parts.length > 1 ? (
+                <button
+                  type="button"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-700"
+                  aria-label={t("funnelMapRemovePart")}
+                  onClick={() => removePart(target, index)}
+                >
+                  <XIcon className="size-3.5" aria-hidden />
+                </button>
+              ) : null}
+            </div>
+          ))}
+          {canAdd ? (
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+              onClick={() => addPart(target)}
+            >
+              <PlusIcon className="size-3" aria-hidden />
+              {t("funnelMapAddPart")}
+            </button>
+          ) : null}
+          {combined ? (
+            <p className="truncate text-[11px] text-muted-foreground">
+              {sample && typeof value === "string" && value
+                ? t("funnelMapCombinedPreview").replace("{value}", value)
+                : t("funnelMapCombinedHint")}
+            </p>
+          ) : null}
           {sameName ? (
             <p className="truncate text-[11px] text-muted-foreground">
               {t("funnelMapSameName").replace("{path}", sameName.path)}
             </p>
           ) : null}
-          {current && sample && value === undefined ? (
+          {missingPart ? (
             <p className="text-[11px] text-amber-800">{t("funnelMapNotInSample")}</p>
           ) : null}
           {value !== null && typeof value === "object" && !Array.isArray(value) ? (

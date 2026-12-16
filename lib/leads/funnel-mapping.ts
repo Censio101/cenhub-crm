@@ -1,8 +1,13 @@
 import { isValidFieldKey } from "@/lib/lead-sheet/field-key"
-import { funnelServiceTargetSlug } from "@/lib/lead-sheet/mapping-review"
+import { canCombineFunnelSources, funnelServiceTargetSlug } from "@/lib/lead-sheet/mapping-review"
 import { STANDARD_WEBHOOK_FIELDS } from "@/lib/lead-sheet/webhook-spec"
 import { CUSTOM_FIELD_TARGET_PREFIX, type FieldMapping } from "@/lib/leads/inbound-payload"
-import { splitSourcePath } from "@/lib/leads/source-path"
+import {
+  joinCombinedPaths,
+  MAX_COMBINED_PATHS,
+  splitCombinedPaths,
+  splitSourcePath,
+} from "@/lib/leads/source-path"
 
 /** Standard fields a funnel mapping may fill (`fullName`, `email`, ...). */
 export const STANDARD_MAPPING_TARGETS: readonly string[] = STANDARD_WEBHOOK_FIELDS.map((f) => f.key)
@@ -51,19 +56,30 @@ export function validateFunnelFieldMapping(input: unknown): MappingValidation {
     if (typeof rawSource !== "string") {
       return { ok: false, error: `The path for "${target}" must be text` }
     }
-    const source = rawSource.trim()
-    if (!source) continue
+    const paths = splitCombinedPaths(rawSource)
+    if (paths.length === 0) continue
 
     if (!isValidMappingTarget(target)) {
       return { ok: false, error: `"${target}" is not a field this webhook can fill` }
     }
-    if (!isValidSourcePath(source)) {
+    if (paths.length > 1 && !canCombineFunnelSources(target)) {
+      return { ok: false, error: `"${target}" takes one path only` }
+    }
+    if (paths.length > MAX_COMBINED_PATHS) {
       return {
         ok: false,
-        error: `"${source}" is not a valid path (use names separated by dots, for example answers.size)`,
+        error: `"${target}" can combine at most ${MAX_COMBINED_PATHS} paths`,
       }
     }
-    mapping[target] = source
+    for (const path of paths) {
+      if (!isValidSourcePath(path)) {
+        return {
+          ok: false,
+          error: `"${path}" is not a valid path (use names separated by dots, for example answers.size)`,
+        }
+      }
+    }
+    mapping[target] = joinCombinedPaths(paths)
   }
   return { ok: true, mapping }
 }

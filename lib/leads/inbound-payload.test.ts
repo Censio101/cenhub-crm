@@ -110,6 +110,26 @@ describe("applyFieldMapping", () => {
     expect(out.serviceIds).toEqual(["solpanel", "badevaerelse"])
   })
 
+  it("joins several paths into one field with a space", () => {
+    const out = applyFieldMapping(
+      { first_name: "Jane", last_name: "Doe", date: "16-12-2026", time: "14:30" },
+      { fullName: "first_name + last_name", leadDate: "date + time" }
+    )
+    expect(out.fullName).toBe("Jane Doe")
+    expect(out.leadDate).toBe("16-12-2026 14:30")
+    expect(parseCanonicalInbound(out)).toMatchObject({
+      ok: true,
+      lead: { fullName: "Jane Doe", leadDate: "2026-12-16", leadTime: "14:30" },
+    })
+  })
+
+  it("keeps a combined field when only one of its paths is in the body", () => {
+    const out = applyFieldMapping({ first_name: "Jane" }, { fullName: "first_name + last_name" })
+    expect(out.fullName).toBe("Jane")
+    const none = applyFieldMapping({ other: 1 }, { fullName: "first_name + last_name" })
+    expect(none.fullName).toBeUndefined()
+  })
+
   it("merges a combined serviceIds path with per-service paths", () => {
     const out = applyFieldMapping(
       { all: ["vvs"], solar: true },

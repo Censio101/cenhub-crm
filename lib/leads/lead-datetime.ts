@@ -24,11 +24,22 @@ function pad(value: number): string {
   return String(value).padStart(2, "0")
 }
 
+/**
+ * The last clock time in the text, so a separate time sent after an ISO day
+ * (`2026-03-24T00:00:00Z 14:30`) wins over the midnight inside the ISO value.
+ */
 function readTime(rest: string): string | null {
-  const match = /(?:^|[\sT])(\d{1,2}):(\d{2})(?::\d{2})?/.exec(rest)
+  const matches = [...rest.matchAll(/(?:^|[\sT])(\d{1,2})[:.](\d{2})(?::\d{2})?\s*(am|pm)?(?![\d])/gi)]
+  const match = matches[matches.length - 1]
   if (!match) return null
-  const hour = Number(match[1])
+  let hour = Number(match[1])
   const minute = Number(match[2])
+  const meridiem = match[3]?.toLowerCase()
+  if (meridiem) {
+    if (hour < 1 || hour > 12) return null
+    if (meridiem === "pm" && hour !== 12) hour += 12
+    if (meridiem === "am" && hour === 12) hour = 0
+  }
   if (hour > 23 || minute > 59) return null
   return `${pad(hour)}:${match[2]}`
 }
@@ -66,7 +77,7 @@ export function parseLeadDateTime(value: unknown): LeadDateTime | null {
   if (Number.isNaN(parsed.getTime())) return null
   return {
     date: `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`,
-    time: null,
+    time: readTime(raw),
   }
 }
 

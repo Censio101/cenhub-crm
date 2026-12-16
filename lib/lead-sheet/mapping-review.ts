@@ -21,6 +21,11 @@ export function funnelServiceTargetSlug(target: string): string | null {
   return slug.length > 0 ? slug : null
 }
 
+/** Service targets read a list or an on/off value, so they take a single path. */
+export function canCombineFunnelSources(target: string): boolean {
+  return target !== "serviceIds" && funnelServiceTargetSlug(target) === null
+}
+
 type ColumnRef = { key: string }
 
 function hasSource(source: unknown): boolean {

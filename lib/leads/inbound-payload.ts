@@ -11,7 +11,12 @@ import {
 } from "@/lib/leads"
 import { parseFormStatus, type FormStatus } from "@/lib/lead-sheet/form-steps"
 import { nowLeadDateTime, parseLeadDateTime } from "@/lib/leads/lead-datetime"
-import { escapePathSegment, getByPath, splitSourcePath } from "@/lib/leads/source-path"
+import {
+  escapePathSegment,
+  getByPath,
+  readMappedValue,
+  splitSourcePath,
+} from "@/lib/leads/source-path"
 import { splitServiceText } from "@/lib/services/match"
 
 /** Canonical webhook body for generic lead funnels. */
@@ -94,7 +99,7 @@ export function applyFieldMapping(
       continue
     }
 
-    const value = getByPath(payload, path)
+    const value = readMappedValue(payload, path)
     if (value === undefined) continue
 
     // `customFields.<key>` targets a lead sheet column instead of a standard field.
