@@ -7,6 +7,7 @@ import {
   recordLeadSheetChangeForOrganizations,
   updateLibraryField,
 } from "@/lib/db/lead-sheet-repository"
+import { normalizeFieldName, standardFieldForName } from "@/lib/lead-sheet/standard-field-names"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -31,6 +32,26 @@ export async function PATCH(request: Request, context: Ctx) {
     }
 
     const supabase = createAdminClient()
+    if (typeof body.label === "string" && standardFieldForName(body.label)) {
+      const { data: current, error: currentError } = await supabase
+        .from("lead_sheet_custom_fields")
+        .select("label")
+        .eq("id", id)
+        .maybeSingle()
+      if (currentError) throw currentError
+      const unchanged =
+        typeof current?.label === "string" &&
+        normalizeFieldName(current.label) === normalizeFieldName(body.label)
+      if (!unchanged) {
+        return NextResponse.json(
+          {
+            error: `"${body.label.trim()}" is a standard column. Add the standard column instead.`,
+            code: "standard_field_name",
+          },
+          { status: 400 }
+        )
+      }
+    }
     const { field, affectedOrganizationIds } = await updateLibraryField(supabase, id, body)
     // Options change what senders may send, so clients get a review reminder.
     if (body.options !== undefined) {

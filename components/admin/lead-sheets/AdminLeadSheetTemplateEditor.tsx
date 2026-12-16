@@ -360,9 +360,6 @@ function EditorContent({
     }
   }
 
-  /** Client settings column tab: the new-field form only. Templates also offer unused standard columns. */
-  const clientInlineCreateOnly = embeddedInClientSettings
-
   /** Returns an error message for the dialog, or `null` when the field was added. */
   async function addFieldAfter(
     afterColumnId: string,
@@ -700,8 +697,6 @@ function EditorContent({
       {addAfterColumn ? (
         <AddFieldToTemplateDialog
           usedBuiltinKeys={usedBuiltinKeys}
-          createOnly={clientInlineCreateOnly}
-          includeUnusedBuiltins={!clientInlineCreateOnly}
           sharedNote={
             sharedClients && sharedClients.length > 0
               ? t("leadSheetsSharedAddNote").replace(

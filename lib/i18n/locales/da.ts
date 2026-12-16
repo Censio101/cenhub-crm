@@ -2030,8 +2030,11 @@ const daMessages = {
   leadSheetsAddFieldEmpty: "Alle felter er allerede i denne skabelon.",
   leadSheetsAddFieldCreate: "Opret et nyt felt",
   leadSheetsAddFieldTabLibrary: "Fra bibliotek",
-  leadSheetsAddFieldTabNew: "Nyt felt",
   leadSheetsAddBuiltinHeading: "Standardkolonner",
+  leadSheetsStandardNameTaken:
+    "{name} findes allerede som standardkolonne. Brug standardkolonnen, så den virker med services, filtre og webhooks.",
+  leadSheetsStandardNameOnSheet: "{name} findes allerede som standardkolonne på dette sheet.",
+  leadSheetsUseStandardField: "Brug standardkolonnen {name}",
   leadSheetsFieldAdded: "Felt tilføjet.",
   leadSheetsFieldReused:
     "Denne kolonne bruger feltet, der allerede har den nøgle. Type og valgmuligheder er ikke ændret.",

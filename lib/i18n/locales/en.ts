@@ -2022,8 +2022,11 @@ export const en: Messages = {
   leadSheetsAddFieldEmpty: "Every field is already in this template.",
   leadSheetsAddFieldCreate: "Create a new field",
   leadSheetsAddFieldTabLibrary: "From library",
-  leadSheetsAddFieldTabNew: "New field",
   leadSheetsAddBuiltinHeading: "Standard columns",
+  leadSheetsStandardNameTaken:
+    "{name} already exists as a standard column. Use the standard column so it works with services, filters, and webhooks.",
+  leadSheetsStandardNameOnSheet: "{name} is already on this sheet as a standard column.",
+  leadSheetsUseStandardField: "Use the standard column {name}",
   leadSheetsFieldAdded: "Field added.",
   leadSheetsFieldReused:
     "This column uses the existing field with that key. Its type and options were left as they are.",

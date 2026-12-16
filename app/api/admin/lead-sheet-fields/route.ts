@@ -8,6 +8,7 @@ import {
   listLibraryFields,
 } from "@/lib/db/lead-sheet-repository"
 import { FieldKeyError } from "@/lib/lead-sheet/field-key"
+import { standardFieldForName } from "@/lib/lead-sheet/standard-field-names"
 import { isCustomFieldType } from "@/lib/lead-sheet/types"
 import { createAdminClient } from "@/lib/supabase/admin"
 
@@ -42,6 +43,18 @@ export async function POST(request: Request) {
 
     if (!body.label?.trim() || !body.fieldType || !isCustomFieldType(body.fieldType)) {
       return NextResponse.json({ error: "Invalid field" }, { status: 400 })
+    }
+
+    const standardKey = standardFieldForName(body.label)
+    if (standardKey) {
+      return NextResponse.json(
+        {
+          error: `"${body.label.trim()}" is a standard column. Add the standard column instead.`,
+          code: "standard_field_name",
+          builtinKey: standardKey,
+        },
+        { status: 400 }
+      )
     }
 
     const field = await createLibraryField(createAdminClient(), {

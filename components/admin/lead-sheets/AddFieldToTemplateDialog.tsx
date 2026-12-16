@@ -19,20 +19,15 @@ export type FieldRef = { builtinKey: string } | { customFieldId: string }
 type Props = {
   usedBuiltinKeys: ReadonlySet<string>
   sharedNote?: string | null
-  /** Client settings: the new-field form only. */
-  createOnly?: boolean
-  /** Shared and standard templates: unused standard columns, plus the new-field form. */
-  includeUnusedBuiltins?: boolean
   onPick: (field: FieldRef) => Promise<string | null>
   onCreateAndAdd?: (values: NewColumnValues) => Promise<string | null>
   onClose: () => void
 }
 
+/** Lists standard columns not on the sheet, plus the form for a new custom field. */
 export function AddFieldToTemplateDialog({
   usedBuiltinKeys,
   sharedNote,
-  createOnly = false,
-  includeUnusedBuiltins = false,
   onPick,
   onCreateAndAdd,
   onClose,
@@ -42,9 +37,7 @@ export function AddFieldToTemplateDialog({
   const [error, setError] = useState<string | null>(null)
   const createForm = useNewColumnForm()
 
-  const unusedBuiltins = includeUnusedBuiltins
-    ? BUILTIN_COLUMN_KEYS.filter((key) => !usedBuiltinKeys.has(key))
-    : []
+  const unusedBuiltins = BUILTIN_COLUMN_KEYS.filter((key) => !usedBuiltinKeys.has(key))
   const createBusy = createForm.saving
   const busy = pickingKey !== null || createBusy
 
@@ -73,7 +66,7 @@ export function AddFieldToTemplateDialog({
   return (
     <ModalShell
       size="lg"
-      title={createOnly ? t("leadSheetsAddFieldTabNew") : t("leadSheetsAddFieldTitle")}
+      title={t("leadSheetsAddFieldTitle")}
       busy={busy}
       dismissible={createForm.pristine && !busy}
       onClose={onClose}
@@ -123,6 +116,8 @@ export function AddFieldToTemplateDialog({
         autoFocus
         fieldKeyId="template-add-column-field-key"
         onEnterSubmit={() => void submitCreate()}
+        usedBuiltinKeys={usedBuiltinKeys}
+        onUseStandard={(key) => void pickBuiltin(key)}
       />
 
       {error ? (

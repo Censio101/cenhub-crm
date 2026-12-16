@@ -9,8 +9,14 @@ import { SelectChoiceMode } from "@/components/admin/lead-sheets/SelectChoiceMod
 import { SelectOptionsInput } from "@/components/admin/lead-sheets/SelectOptionsInput"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { isValidFieldKey, suggestFieldKey } from "@/lib/lead-sheet/field-key"
+import { builtinColumnLabelKey } from "@/lib/lead-sheet/lead-labels"
 import { shouldUseNotesTextareaField } from "@/lib/lead-sheet/notes-field"
-import { CUSTOM_FIELD_TYPES, type CustomFieldType } from "@/lib/lead-sheet/types"
+import { standardFieldForName } from "@/lib/lead-sheet/standard-field-names"
+import {
+  CUSTOM_FIELD_TYPES,
+  type BuiltinColumnKey,
+  type CustomFieldType,
+} from "@/lib/lead-sheet/types"
 import { cn } from "cn"
 
 export type NewColumnValues = {
@@ -37,7 +43,9 @@ export function useNewColumnForm() {
   const needsOptions = fieldType === "select"
   const optionsMissing = needsOptions && options.length === 0
   const showKeyError = !keyValid && (customKey !== null || label.trim().length > 0)
-  const canSubmit = label.trim().length > 0 && keyValid && !optionsMissing && !saving
+  const standardMatch = standardFieldForName(label)
+  const canSubmit =
+    label.trim().length > 0 && keyValid && !optionsMissing && !standardMatch && !saving
   const pristine = !label.trim() && customKey === null && options.length === 0
 
   function applyLabel(next: string) {
@@ -77,6 +85,7 @@ export function useNewColumnForm() {
     showKeyError,
     needsOptions,
     optionsMissing,
+    standardMatch,
     canSubmit,
     pristine,
     values,
@@ -89,6 +98,10 @@ type FormProps = {
   autoFocus?: boolean
   fieldKeyId?: string
   onEnterSubmit?: () => void
+  /** Standard columns already on this sheet. */
+  usedBuiltinKeys?: ReadonlySet<string>
+  /** Adds the standard column instead, when the typed name belongs to one. */
+  onUseStandard?: (key: BuiltinColumnKey) => void
 }
 
 export function NewColumnForm({
@@ -97,6 +110,8 @@ export function NewColumnForm({
   autoFocus,
   fieldKeyId = "add-column-field-key",
   onEnterSubmit,
+  usedBuiltinKeys,
+  onUseStandard,
 }: FormProps) {
   const { t } = useLanguage()
   const {
@@ -115,8 +130,11 @@ export function NewColumnForm({
     showKeyError,
     needsOptions,
     optionsMissing,
+    standardMatch,
     error,
   } = form
+  const standardLabel = standardMatch ? t(builtinColumnLabelKey(standardMatch)) : ""
+  const standardOnSheet = standardMatch ? Boolean(usedBuiltinKeys?.has(standardMatch)) : false
 
   const onEnter = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") {
@@ -168,6 +186,29 @@ export function NewColumnForm({
           onKeyDown={onEnter}
         />
       </label>
+
+      {standardMatch ? (
+        <div
+          role="alert"
+          className="grid gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900"
+        >
+          <p>
+            {t(
+              standardOnSheet ? "leadSheetsStandardNameOnSheet" : "leadSheetsStandardNameTaken"
+            ).replace("{name}", standardLabel)}
+          </p>
+          {!standardOnSheet && onUseStandard ? (
+            <button
+              type="button"
+              disabled={saving}
+              className="justify-self-start rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+              onClick={() => onUseStandard(standardMatch)}
+            >
+              {t("leadSheetsUseStandardField").replace("{name}", standardLabel)}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="grid gap-1 text-sm">
         <div className="flex items-center justify-between gap-2">
