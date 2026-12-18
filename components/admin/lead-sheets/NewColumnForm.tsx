@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { InfoIcon } from "lucide-react"
+import { EyeIcon, InfoIcon, ShieldCheckIcon } from "lucide-react"
 
 import { adminFieldClass } from "@/components/admin/admin-ui-styles"
 import { FIELD_TYPE_ICONS, fieldTypeLabelKey } from "@/components/admin/lead-sheets/field-type-meta"
@@ -26,6 +26,8 @@ export type NewColumnValues = {
   options?: string[]
   /** Select fields only. False means one choice. */
   multiple?: boolean
+  /** Only Censio admins see the column. Chosen here, never switched on later. */
+  adminOnly: boolean
 }
 
 export function useNewColumnForm() {
@@ -34,6 +36,7 @@ export function useNewColumnForm() {
   const [customKey, setCustomKey] = useState<string | null>(null)
   const [options, setOptions] = useState<string[]>([])
   const [multiple, setMultiple] = useState(false)
+  const [adminOnly, setAdminOnly] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -46,7 +49,7 @@ export function useNewColumnForm() {
   const standardMatch = standardFieldForName(label)
   const canSubmit =
     label.trim().length > 0 && keyValid && !optionsMissing && !standardMatch && !saving
-  const pristine = !label.trim() && customKey === null && options.length === 0
+  const pristine = !label.trim() && customKey === null && options.length === 0 && !adminOnly
 
   function applyLabel(next: string) {
     setLabel(next)
@@ -62,12 +65,15 @@ export function useNewColumnForm() {
       fieldType,
       fieldKey,
       ...(needsOptions ? { options, multiple } : {}),
+      adminOnly,
     }
   }
 
   return {
     fieldType,
     setFieldType,
+    adminOnly,
+    setAdminOnly,
     label,
     setLabel: applyLabel,
     customKey,
@@ -131,6 +137,8 @@ export function NewColumnForm({
     needsOptions,
     optionsMissing,
     standardMatch,
+    adminOnly,
+    setAdminOnly,
     error,
   } = form
   const standardLabel = standardMatch ? t(builtinColumnLabelKey(standardMatch)) : ""
@@ -171,6 +179,41 @@ export function NewColumnForm({
             )
           })}
         </div>
+      </fieldset>
+
+      <fieldset className="grid gap-1.5" disabled={saving}>
+        <legend className="mb-1.5 text-sm font-medium">{t("leadSheetsVisibility")}</legend>
+        <div role="radiogroup" className="grid grid-cols-2 gap-2">
+          {([false, true] as const).map((value) => {
+            const selected = adminOnly === value
+            const Icon = value ? ShieldCheckIcon : EyeIcon
+            return (
+              <button
+                key={String(value)}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                className={cn(
+                  "flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+                  selected
+                    ? value
+                      ? "border-[#5c4a32] bg-[#5c4a32]/5 font-medium text-[#5c4a32]"
+                      : "border-primary bg-primary/5 font-medium text-primary"
+                    : "border-[#d3c3b2] bg-white hover:border-primary/45"
+                )}
+                onClick={() => setAdminOnly(value)}
+              >
+                <Icon className="size-4 shrink-0" aria-hidden />
+                <span className="truncate">
+                  {t(value ? "leadSheetsAdminOnly" : "leadSheetsVisibleToClient")}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        {adminOnly ? (
+          <p className="text-xs text-muted-foreground">{t("leadSheetsAdminOnlyCreateNote")}</p>
+        ) : null}
       </fieldset>
 
       <label className="grid gap-1 text-sm">

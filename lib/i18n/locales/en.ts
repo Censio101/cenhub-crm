@@ -2038,6 +2038,27 @@ export const en: Messages = {
   leadSheetsShowToClient: "Show on client dashboard",
   leadSheetsHiddenChip: "Hidden from client",
   leadSheetsAdminOnlyChip: "Censio admins only",
+  leadSheetsAdminOnlyChipTitle: "Admin only. Click to show this column to the client.",
+  leadSheetsVisibility: "Visibility",
+  leadSheetsVisibleToClient: "Visible to client",
+  leadSheetsAdminOnly: "Admin only",
+  leadSheetsAdminOnlyCreateNote:
+    "Only Censio admins see this column. You can show it to the client later from Edit, but a visible column can never become admin-only.",
+  leadSheetsAdminOnlyEditNote:
+    "Clients never see this column or its data. Showing it to the client can't be undone.",
+  leadSheetsShowFieldButton: "Show to client",
+  leadSheetsShowFieldTitle: "Show {name} to the client?",
+  leadSheetsShowFieldBody:
+    "Clients will see this column and the data already in their leads. This can't be undone.",
+  leadSheetsShowFieldClientsHeading: "Used on",
+  leadSheetsShowFieldNoClients: "No client sheet uses this field yet.",
+  leadSheetsShowFieldType: "Type {name} to confirm",
+  leadSheetsShowFieldConfirm: "Show to client",
+  leadSheetsShowFieldDone: "{name} is now visible to the client.",
+  leadSheetsFieldKeyTakenAdminOnly:
+    "The field key {key} already belongs to an admin-only field. Choose Admin only, or use another key.",
+  leadSheetsFieldKeyTakenVisible:
+    "The field key {key} already belongs to a field the client sees. Use another key for an admin-only field.",
   leadSheetsAdminOnlyMark: "Admin",
   leadSheetsServiceIdsEditorLabel: "Services column input",
   leadSheetsServiceIdsEditorPicker: "Dropdown",

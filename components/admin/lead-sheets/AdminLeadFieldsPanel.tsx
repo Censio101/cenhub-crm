@@ -106,6 +106,7 @@ export function AdminLeadFieldsPanel() {
           config: values.options
             ? { options: values.options, multiple: values.multiple === true }
             : undefined,
+          adminOnly: values.adminOnly,
         }),
       })
       const data = await readJson(res)
@@ -319,6 +320,11 @@ export function AdminLeadFieldsPanel() {
           field={dialog.field.customField}
           title={t("leadFieldsEditTitle")}
           onSubmit={(values) => saveField(dialog.field.customField.id, values)}
+          onShownToClient={(field) => {
+            setDialog(null)
+            setNotice(t("leadSheetsShowFieldDone").replace("{name}", field.label))
+            void load()
+          }}
           onClose={() => setDialog(null)}
         />
       ) : null}

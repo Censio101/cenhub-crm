@@ -57,6 +57,7 @@ type CustomFieldRow = {
   label: string
   field_type: CustomFieldType
   required: boolean
+  admin_only?: boolean | null
   config: Record<string, unknown>
 }
 
@@ -83,6 +84,7 @@ function mapCustomField(row: CustomFieldRow): LeadSheetCustomFieldDef {
     label: row.label,
     fieldType: row.field_type,
     required: row.required,
+    adminOnly: row.admin_only === true,
     config: {
       options: Array.isArray(config.options)
         ? config.options.filter((o): o is string => typeof o === "string")
@@ -828,6 +830,7 @@ export async function createLibraryField(
     config?: Record<string, unknown>
     /** Explicit English field key. Omitted: suggested from the label. */
     fieldKey?: string
+    adminOnly?: boolean
   }
 ): Promise<LeadSheetCustomFieldDef> {
   const label = input.label.trim()
@@ -873,6 +876,7 @@ export async function createLibraryField(
       field_type: input.fieldType,
       // Custom fields are never required; only Full name, Email and Phone are.
       required: false,
+      admin_only: input.adminOnly === true,
       config,
     })
     .select("*")
@@ -926,6 +930,60 @@ export async function updateLibraryField(
     .from("lead_sheet_custom_fields")
     .update(update)
     .eq("id", fieldId)
+    .select("*")
+    .single()
+  if (error) throw error
+
+  return {
+    field: mapCustomField(saved as CustomFieldRow),
+    affectedOrganizationIds: await organizationIdsUsingField(supabase, fieldId),
+  }
+}
+
+/** Clients whose sheet uses this custom field, by name, for the "show to client" confirmation. */
+export async function listClientsUsingField(
+  supabase: SupabaseClient,
+  fieldId: string
+): Promise<TemplateClientRef[]> {
+  const { data, error } = await supabase
+    .from("lead_sheet_template_columns")
+    .select("template_id")
+    .eq("custom_field_id", fieldId)
+  if (error) throw error
+  const templateIds = [...new Set((data ?? []).map((row) => row.template_id as string))]
+
+  const clients = new Map<string, TemplateClientRef>()
+  for (const templateId of templateIds) {
+    for (const client of await listClientsUsingTemplate(supabase, templateId)) {
+      clients.set(client.id, client)
+    }
+  }
+  return [...clients.values()].sort((a, b) => a.name.localeCompare(b.name, "da"))
+}
+
+/**
+ * Opens an admin-only field to clients. One way only: the database refuses the reverse.
+ * Returns the field as it is now and the clients whose sheets show it from now on.
+ */
+export async function showAdminOnlyFieldToClients(
+  supabase: SupabaseClient,
+  fieldId: string
+): Promise<{ field: LeadSheetCustomFieldDef; affectedOrganizationIds: string[] }> {
+  const { data: row, error: rowErr } = await supabase
+    .from("lead_sheet_custom_fields")
+    .select("*")
+    .eq("id", fieldId)
+    .maybeSingle()
+  if (rowErr) throw rowErr
+  if (!row) throw new Error("Field not found")
+  const current = mapCustomField(row as CustomFieldRow)
+  if (!current.adminOnly) throw new ColumnSettingsError("This field is already visible to clients")
+
+  const { data: saved, error } = await supabase
+    .from("lead_sheet_custom_fields")
+    .update({ admin_only: false })
+    .eq("id", fieldId)
+    .eq("admin_only", true)
     .select("*")
     .single()
   if (error) throw error

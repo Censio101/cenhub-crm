@@ -20,6 +20,13 @@ export async function PATCH(request: Request, context: Ctx) {
       label?: string
       options?: string[]
       multiple?: boolean
+      adminOnly?: unknown
+    }
+    if (body.adminOnly !== undefined) {
+      return NextResponse.json(
+        { error: "Admin only is set when a field is created. Use Show to client to open it." },
+        { status: 400 }
+      )
     }
     if (body.label === undefined && body.options === undefined && body.multiple === undefined) {
       return NextResponse.json({ error: "Nothing to update" }, { status: 400 })

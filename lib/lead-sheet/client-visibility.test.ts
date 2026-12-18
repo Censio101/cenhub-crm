@@ -20,7 +20,7 @@ function builtin(key: string, hidden = false): LeadSheetTemplateColumn {
   }
 }
 
-function custom(key: string, hidden = false): LeadSheetTemplateColumn {
+function custom(key: string, hidden = false, adminOnly = false): LeadSheetTemplateColumn {
   return {
     id: `c-${key}`,
     sortIndex: 0,
@@ -32,9 +32,14 @@ function custom(key: string, hidden = false): LeadSheetTemplateColumn {
       label: key,
       fieldType: "text",
       required: false,
+      adminOnly,
       config: {},
     },
   }
+}
+
+function adminOnly(key: string, hidden = false): LeadSheetTemplateColumn {
+  return custom(key, hidden, true)
 }
 
 const config: ResolvedLeadSheetConfig = {
@@ -83,13 +88,19 @@ describe("columnVisibility", () => {
   })
 })
 
-describe("Google Ads columns", () => {
+describe("admin-only columns", () => {
   const sheet: ResolvedLeadSheetConfig = {
     ...config,
-    columns: [builtin("fullName"), custom("source"), custom("campaign"), custom("keyword"), custom("budget")],
+    columns: [
+      builtin("fullName"),
+      adminOnly("source"),
+      adminOnly("campaign"),
+      adminOnly("keyword"),
+      custom("budget"),
+    ],
   }
 
-  it("hides source, campaign and keyword from client admins and client users", () => {
+  it("hides admin-only columns and their values from client admins and client users", () => {
     const visible = visibleColumnsForViewer(sheet, [], false).columns
     expect(visible.map((c) => (c.kind === "custom" ? c.customField.fieldKey : c.builtinKey))).toEqual([
       "fullName",
@@ -102,14 +113,33 @@ describe("Google Ads columns", () => {
     ])
   })
 
+  it("uses the field flag, not the field name", () => {
+    const renamed: ResolvedLeadSheetConfig = {
+      ...config,
+      columns: [builtin("fullName"), adminOnly("page_url"), custom("source")],
+    }
+    const visible = visibleColumnsForViewer(renamed, [], false).columns
+    expect(visible.map((c) => (c.kind === "custom" ? c.customField.fieldKey : c.builtinKey))).toEqual([
+      "fullName",
+      "source",
+    ])
+    expect(hiddenCustomFieldKeysForViewer(renamed, [], false)).toEqual(["page_url"])
+  })
+
+  it("leaves admin-only columns out of the client's own hide list", () => {
+    expect(sanitizeClientHiddenKeys(["custom:source", "custom:budget"], sheet)).toEqual([
+      "custom:budget",
+    ])
+  })
+
   it("shows those columns to a Censio admin, even when the template hides them", () => {
     const hiddenSheet: ResolvedLeadSheetConfig = {
       ...sheet,
       columns: [
         builtin("fullName"),
-        custom("source", true),
-        custom("campaign", true),
-        custom("keyword", true),
+        adminOnly("source", true),
+        adminOnly("campaign", true),
+        adminOnly("keyword", true),
         custom("budget"),
       ],
     }

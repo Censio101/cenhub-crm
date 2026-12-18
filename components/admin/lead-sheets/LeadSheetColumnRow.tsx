@@ -12,6 +12,7 @@ import {
   Loader2Icon,
   LockIcon,
   PlusIcon,
+  ShieldCheckIcon,
   Trash2Icon,
 } from "lucide-react"
 
@@ -44,6 +45,8 @@ type RowProps = {
   onServiceIdsEditorChange?: (editor: ServiceIdsEditor) => void | Promise<void>
   /** Multi-line text columns only: switch the formatted list view on or off. */
   onFormattedViewChange?: (enabled: boolean) => void | Promise<void>
+  /** Admin-only columns: open the confirmation that shows the field to clients for good. */
+  onShowToClient?: () => void
 }
 
 type CardProps = RowProps & {
@@ -111,6 +114,7 @@ function ColumnRowCard({
   canToggleHidden,
   onServiceIdsEditorChange,
   onFormattedViewChange,
+  onShowToClient,
   leading,
   cardRef,
   style,
@@ -186,7 +190,19 @@ function ColumnRowCard({
               </button>
             </>
           ) : null}
-          {censioOnly ? (
+          {censioOnly && onShowToClient ? (
+            <button
+              type="button"
+              disabled={busy}
+              title={t("leadSheetsAdminOnlyChipTitle")}
+              aria-label={t("leadSheetsAdminOnlyChipTitle")}
+              onClick={onShowToClient}
+              className="inline-flex items-center gap-1 rounded bg-[#5c4a32]/10 px-1.5 py-px text-[10px] font-semibold text-[#5c4a32] transition-colors hover:bg-[#5c4a32]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            >
+              <ShieldCheckIcon className="size-3" aria-hidden />
+              {t("leadSheetsAdminOnlyChip")}
+            </button>
+          ) : censioOnly ? (
             <span className="rounded bg-[#f3ebe3] px-1.5 py-px text-[10px] font-medium text-muted-foreground">
               {t("leadSheetsAdminOnlyChip")}
             </span>

@@ -39,10 +39,14 @@ export async function POST(request: Request) {
       fieldType?: string
       config?: Record<string, unknown>
       fieldKey?: string
+      adminOnly?: unknown
     }
 
     if (!body.label?.trim() || !body.fieldType || !isCustomFieldType(body.fieldType)) {
       return NextResponse.json({ error: "Invalid field" }, { status: 400 })
+    }
+    if (body.adminOnly !== undefined && typeof body.adminOnly !== "boolean") {
+      return NextResponse.json({ error: "adminOnly must be true or false" }, { status: 400 })
     }
 
     const standardKey = standardFieldForName(body.label)
@@ -62,6 +66,7 @@ export async function POST(request: Request) {
       fieldType: body.fieldType,
       config: body.config,
       fieldKey: body.fieldKey,
+      adminOnly: body.adminOnly === true,
     })
     return NextResponse.json({ field })
   } catch (error) {

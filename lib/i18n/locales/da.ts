@@ -2046,6 +2046,27 @@ const daMessages = {
   leadSheetsShowToClient: "Vis på klientens dashboard",
   leadSheetsHiddenChip: "Skjult for klient",
   leadSheetsAdminOnlyChip: "Kun Censio-administratorer",
+  leadSheetsAdminOnlyChipTitle: "Kun admin. Klik for at vise kolonnen for klienten.",
+  leadSheetsVisibility: "Synlighed",
+  leadSheetsVisibleToClient: "Synlig for klienten",
+  leadSheetsAdminOnly: "Kun admin",
+  leadSheetsAdminOnlyCreateNote:
+    "Kun Censio-admins ser kolonnen. Du kan vise den for klienten senere under Rediger, men en synlig kolonne kan aldrig blive kun admin.",
+  leadSheetsAdminOnlyEditNote:
+    "Klienten ser aldrig kolonnen eller dens data. At vise den for klienten kan ikke fortrydes.",
+  leadSheetsShowFieldButton: "Vis for klienten",
+  leadSheetsShowFieldTitle: "Vis {name} for klienten?",
+  leadSheetsShowFieldBody:
+    "Klienten ser kolonnen og de data, der allerede ligger på deres leads. Det kan ikke fortrydes.",
+  leadSheetsShowFieldClientsHeading: "Bruges hos",
+  leadSheetsShowFieldNoClients: "Ingen klient bruger feltet endnu.",
+  leadSheetsShowFieldType: "Skriv {name} for at bekræfte",
+  leadSheetsShowFieldConfirm: "Vis for klienten",
+  leadSheetsShowFieldDone: "{name} er nu synlig for klienten.",
+  leadSheetsFieldKeyTakenAdminOnly:
+    "Feltnøglen {key} hører allerede til et felt, der kun er for admin. Vælg Kun admin, eller brug en anden nøgle.",
+  leadSheetsFieldKeyTakenVisible:
+    "Feltnøglen {key} hører allerede til et felt, som klienten ser. Brug en anden nøgle til et felt, der kun er for admin.",
   leadSheetsAdminOnlyMark: "Admin",
   leadSheetsServiceIdsEditorLabel: "Ydelser-kolonne",
   leadSheetsServiceIdsEditorPicker: "Dropdown",

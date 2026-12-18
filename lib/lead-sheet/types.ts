@@ -45,6 +45,11 @@ export type LeadSheetCustomFieldDef = {
   label: string
   fieldType: CustomFieldType
   required: boolean
+  /**
+   * Only Censio admins see this column and its values. Absent means visible. Can go from true
+   * to false, never back.
+   */
+  adminOnly?: boolean
   config: {
     options?: string[]
     /** Select fields only. Absent or false means one choice. */

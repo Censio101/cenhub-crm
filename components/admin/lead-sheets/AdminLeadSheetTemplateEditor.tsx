@@ -36,6 +36,7 @@ import {
   type TemplateDetailsValues,
 } from "@/components/admin/lead-sheets/TemplateDetailsDialog"
 import { PartialStepsCard, type PartialStepsValue } from "@/components/admin/lead-sheets/PartialStepsCard"
+import { ShowFieldToClientDialog } from "@/components/admin/lead-sheets/ShowFieldToClientDialog"
 import { TemplateSummaryCard } from "@/components/admin/lead-sheets/TemplateSummaryCard"
 import { adminOutlineButtonClass, adminSectionCardClass } from "@/components/admin/admin-ui-styles"
 import { adminClientSettingsSectionPath } from "@/lib/admin/admin-routes"
@@ -153,6 +154,9 @@ function EditorContent({
   const [columnSearch, setColumnSearch] = useState("")
   const [addAfterId, setAddAfterId] = useState<string | null>(null)
   const [removeTarget, setRemoveTarget] = useState<LeadSheetColumn | null>(null)
+  const [showToClientField, setShowToClientField] = useState<{ id: string; label: string } | null>(
+    null
+  )
   /** Column ids with a request in flight — only those rows are disabled. */
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
   const [savingColumns, setSavingColumns] = useState(false)
@@ -417,6 +421,11 @@ function EditorContent({
     if (alreadyOnSheet) {
       return t("leadSheetsFieldAlreadyOnTemplate")
     }
+    if (Boolean(field.adminOnly) !== values.adminOnly) {
+      return t(
+        field.adminOnly ? "leadSheetsFieldKeyTakenAdminOnly" : "leadSheetsFieldKeyTakenVisible"
+      ).replace("{key}", fieldKey)
+    }
     // The existing field keeps its type, options, and label. Only this template gains the column.
     return addFieldAfter(afterColumnId, { customFieldId: field.id }, "leadSheetsFieldReused")
   }
@@ -436,6 +445,7 @@ function EditorContent({
           config: values.options
             ? { options: values.options, multiple: values.multiple === true }
             : undefined,
+          adminOnly: values.adminOnly,
         }),
       })
       const createData = await readJson(createRes)
@@ -522,7 +532,24 @@ function EditorContent({
         col.kind === "custom" && col.customField.fieldType === "textarea"
           ? (enabled: boolean) => void setFormattedView(col, enabled)
           : undefined,
+      onShowToClient:
+        col.kind === "custom" && col.customField.adminOnly
+          ? () => setShowToClientField({ id: col.customField.id, label: col.customField.label })
+          : undefined,
     }
+  }
+
+  /** Marks the field visible in the editor (draft and saved copy) once the server confirms. */
+  function markFieldVisible(fieldId: string) {
+    const release = (columns: LeadSheetColumn[]): LeadSheetColumn[] =>
+      columns.map((item) =>
+        item.kind === "custom" && item.customField.id === fieldId
+          ? { ...item, customField: { ...item.customField, adminOnly: false } }
+          : item
+      )
+    setConfig((prev) => ({ ...prev, columns: release(prev.columns) }))
+    setBaseline((prev) => ({ ...prev, columns: release(prev.columns) }))
+    invalidateLeadSheetsTemplatesCache()
   }
 
   const addAfterColumn = addAfterId ? config.columns.find((c) => c.id === addAfterId) : null
@@ -708,6 +735,18 @@ function EditorContent({
           onPick={(field) => addFieldAfter(addAfterColumn.id, field)}
           onCreateAndAdd={(values) => createFieldAndAdd(addAfterColumn.id, values)}
           onClose={() => setAddAfterId(null)}
+        />
+      ) : null}
+
+      {showToClientField ? (
+        <ShowFieldToClientDialog
+          field={showToClientField}
+          onShown={(field) => {
+            markFieldVisible(field.id)
+            setShowToClientField(null)
+            setNotice(t("leadSheetsShowFieldDone").replace("{name}", field.label))
+          }}
+          onClose={() => setShowToClientField(null)}
         />
       ) : null}
 

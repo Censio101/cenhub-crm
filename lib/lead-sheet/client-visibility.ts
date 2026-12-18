@@ -8,18 +8,11 @@ import {
 } from "@/lib/lead-sheet/types"
 
 /**
- * Webhook fields about where a lead came from. Censio admins see them.
- * Client admins and client users never do, even if a template marks the column visible.
+ * Admin-only custom fields: Censio admins see them. Client admins and client users never do,
+ * even if a template marks the column visible.
  */
-export const CENSIO_ONLY_LEAD_FIELD_KEYS = ["source", "campaign", "keyword"] as const
-
-export function isCensioOnlyLeadField(fieldKey: string): boolean {
-  const key = fieldKey.trim().toLowerCase()
-  return (CENSIO_ONLY_LEAD_FIELD_KEYS as readonly string[]).includes(key)
-}
-
 export function isCensioOnlyColumn(column: LeadSheetTemplateColumn): boolean {
-  return column.kind === "custom" && isCensioOnlyLeadField(column.customField.fieldKey)
+  return column.kind === "custom" && column.customField.adminOnly === true
 }
 
 /** Stable id of a column inside `organizations.hidden_column_keys`. */
@@ -100,7 +93,7 @@ export function hiddenCustomFieldKeysForViewer(
 ): string[] {
   const hidden = new Set(hiddenCustomFieldKeys(config, clientHiddenKeys))
   for (const column of config.columns) {
-    if (column.kind !== "custom" || !isCensioOnlyLeadField(column.customField.fieldKey)) continue
+    if (column.kind !== "custom" || !isCensioOnlyColumn(column)) continue
     if (censioAdmin) hidden.delete(column.customField.fieldKey)
     else hidden.add(column.customField.fieldKey)
   }
@@ -116,7 +109,9 @@ export function sanitizeClientHiddenKeys(
   config: ResolvedLeadSheetConfig
 ): string[] {
   const hideable = new Set(
-    config.columns.filter((column) => !isColumnLocked(column)).map(columnVisibilityKey)
+    config.columns
+      .filter((column) => !isColumnLocked(column) && !isCensioOnlyColumn(column))
+      .map(columnVisibilityKey)
   )
   const out: string[] = []
   for (const value of input) {

@@ -1,13 +1,14 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { AlertTriangleIcon, InfoIcon, Loader2Icon } from "lucide-react"
+import { AlertTriangleIcon, EyeIcon, InfoIcon, Loader2Icon, ShieldCheckIcon } from "lucide-react"
 
 import { adminFieldClass } from "@/components/admin/admin-ui-styles"
 import { ModalShell } from "@/components/admin/ModalShell"
 import { FIELD_TYPE_ICONS, fieldTypeLabelKey } from "@/components/admin/lead-sheets/field-type-meta"
 import { SelectChoiceMode } from "@/components/admin/lead-sheets/SelectChoiceMode"
 import { SelectOptionsInput } from "@/components/admin/lead-sheets/SelectOptionsInput"
+import { ShowFieldToClientDialog } from "@/components/admin/lead-sheets/ShowFieldToClientDialog"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { Button } from "@/components/ui/button"
 import type { LeadSheetCustomFieldDef } from "@/lib/lead-sheet/types"
@@ -27,6 +28,8 @@ type Props = {
   sharedNote?: string | null
   /** Resolve with an error message to show inline, or `null` when saved. */
   onSubmit: (values: ColumnSettingsValues) => Promise<string | null>
+  /** Admin-only fields: called once the field has been opened to clients. */
+  onShownToClient?: (field: LeadSheetCustomFieldDef) => void
   onClose: () => void
 }
 
@@ -35,8 +38,16 @@ function sameSet(a: string[], b: string[]) {
 }
 
 /** Settings for a custom field: its name and, for select fields, the options. */
-export function EditColumnDialog({ field, title, sharedNote, onSubmit, onClose }: Props) {
+export function EditColumnDialog({
+  field,
+  title,
+  sharedNote,
+  onSubmit,
+  onShownToClient,
+  onClose,
+}: Props) {
   const { t } = useLanguage()
+  const [showToClientOpen, setShowToClientOpen] = useState(false)
   const isSelect = field.fieldType === "select"
   const initialOptions = useMemo(() => field.config.options ?? [], [field.config.options])
   const [label, setLabel] = useState(field.label)
@@ -75,6 +86,16 @@ export function EditColumnDialog({ field, title, sharedNote, onSubmit, onClose }
       setError(message)
       setSaving(false)
     }
+  }
+
+  if (showToClientOpen && onShownToClient) {
+    return (
+      <ShowFieldToClientDialog
+        field={field}
+        onShown={onShownToClient}
+        onClose={() => setShowToClientOpen(false)}
+      />
+    )
   }
 
   return (
@@ -149,6 +170,29 @@ export function EditColumnDialog({ field, title, sharedNote, onSubmit, onClose }
             {t("leadSheetsOptionsRemovedWarning").replace("{options}", removedOptions.join(", "))}
           </span>
         </p>
+      ) : null}
+
+      {field.adminOnly ? (
+        <div className="grid gap-2 rounded-lg border border-[#5c4a32]/25 bg-[#5c4a32]/5 px-3 py-2.5 text-sm">
+          <p className="flex items-center gap-2 font-medium text-[#5c4a32]">
+            <ShieldCheckIcon className="size-4 shrink-0" aria-hidden />
+            {t("leadSheetsVisibility")}: {t("leadSheetsAdminOnly")}
+          </p>
+          <p className="text-xs text-muted-foreground">{t("leadSheetsAdminOnlyEditNote")}</p>
+          {onShownToClient ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="justify-self-start"
+              disabled={saving}
+              onClick={() => setShowToClientOpen(true)}
+            >
+              <EyeIcon className="size-4" aria-hidden />
+              {t("leadSheetsShowFieldButton")}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
 
       {sharedNote ? (
