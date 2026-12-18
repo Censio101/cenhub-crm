@@ -259,7 +259,7 @@ export function FunnelFieldMapper({
             </p>
           ) : null}
           {missingPart ? (
-            <p className="text-[11px] text-amber-800">{t("funnelMapNotInSample")}</p>
+            <p className="text-[11px] text-muted-foreground">{t("funnelMapNotInSample")}</p>
           ) : null}
           {value !== null && typeof value === "object" && !Array.isArray(value) ? (
             <p className="text-[11px] text-amber-800">{t("funnelMapObjectValue")}</p>
