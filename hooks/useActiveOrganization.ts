@@ -4,6 +4,7 @@ import { useSession, type SessionReloadOptions } from "@/components/session/Sess
 import type { UserRole } from "@/lib/db/types"
 import type { OrganizationLogoBackground } from "@/lib/organization-logo"
 import type { MetricId } from "@/lib/performance/types"
+import type { CplBasis } from "@/lib/performance/visible-metrics"
 
 export type ActiveOrganization = {
   id: string
@@ -21,6 +22,8 @@ export type ActiveOrganization = {
   hvidbjergPartner: boolean
   /** Dashboard KPI metrics a Censio admin has hidden for this client. */
   dashboardHiddenMetrics: MetricId[]
+  /** `qualified`: the cost-per-lead card counts qualified leads only (CPQL). */
+  dashboardCplBasis: CplBasis
 }
 
 type ActiveOrganizationState = {

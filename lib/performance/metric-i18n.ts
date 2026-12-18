@@ -29,6 +29,12 @@ const METRIC_COPY: Record<MetricId, MetricCopy> = {
     explanation: "metricCplExplanation",
     nullHint: "metricCplNull",
   },
+  cpql: {
+    label: "metricCpql",
+    description: "metricCpqlDesc",
+    explanation: "metricCpqlExplanation",
+    nullHint: "metricCpqlNull",
+  },
   adSpend: { label: "metricAdSpend", description: "metricAdSpendDesc" },
   closeRate: {
     label: "metricCloseRate",

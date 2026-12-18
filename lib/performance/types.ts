@@ -31,6 +31,7 @@ export type MetricId =
   | "roas"
   | "cac"
   | "cpl"
+  | "cpql"
   | "adSpend"
   | "closeRate"
   | "leads"

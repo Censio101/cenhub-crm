@@ -32,6 +32,8 @@ export type OrganizationRow = {
   hvidbjerg_partner?: boolean
   /** Dashboard KPI metric ids hidden for this client (see lib/performance/visible-metrics). */
   dashboard_hidden_metrics?: string[] | null
+  /** `qualified`: the dashboard CPL counts qualified leads only (see lib/performance/visible-metrics). */
+  dashboard_cpl_basis?: string | null
   created_at: string
   updated_at: string
 }

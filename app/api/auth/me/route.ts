@@ -8,7 +8,7 @@ import {
   resolveOrganizationLogoUrl,
 } from "@/lib/organization-logo"
 import { parseHvidbjergPartner } from "@/lib/hvidbjerg-partner"
-import { parseHiddenMetrics } from "@/lib/performance/visible-metrics"
+import { parseCplBasis, parseHiddenMetrics } from "@/lib/performance/visible-metrics"
 import { isLocale } from "@/lib/i18n"
 import type { Locale } from "@/lib/i18n/types"
 
@@ -41,6 +41,7 @@ export async function GET() {
           logoOffsetY: parseLogoStep(ctx.organization.logo_offset_y),
           profileComplete: isOrganizationProfileComplete(ctx.organization),
           dashboardHiddenMetrics: parseHiddenMetrics(ctx.organization.dashboard_hidden_metrics),
+          dashboardCplBasis: parseCplBasis(ctx.organization.dashboard_cpl_basis),
         }
       : null,
     isDemoFallback: ctx.isDemoFallback,

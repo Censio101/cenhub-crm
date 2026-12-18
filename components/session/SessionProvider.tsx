@@ -155,6 +155,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
               logoOffsetY: org.logoOffsetY ?? 2,
               profileComplete: org.profileComplete ?? true,
               dashboardHiddenMetrics: org.dashboardHiddenMetrics ?? [],
+              dashboardCplBasis: org.dashboardCplBasis ?? "leads",
             }
           : null
       )
@@ -314,6 +315,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             organization?.slug === data.organization.slug
               ? (organization.dashboardHiddenMetrics ?? [])
               : [],
+          dashboardCplBasis:
+            organization?.slug === data.organization.slug
+              ? (organization.dashboardCplBasis ?? "leads")
+              : "leads",
         })
         setIsAdminViewingClient(true)
       } else if (!normalized) {

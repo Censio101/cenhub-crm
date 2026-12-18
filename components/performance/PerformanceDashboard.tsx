@@ -29,6 +29,11 @@ import { resolveAllTimeStart, resolveMeasuredRange } from "@/lib/performance/all
 import { getPerformanceDashboard } from "@/lib/performance/get-performance"
 import { isMetaMetricsStale } from "@/lib/meta/sync-center-constants"
 import {
+  cplMetricFor,
+  dashboardHiddenMetrics,
+  isMetricVisible,
+} from "@/lib/performance/visible-metrics"
+import {
   dashboardPipelineStats,
   filterWonLeadsByCloseDate,
 } from "@/lib/performance/won-financials"
@@ -38,9 +43,10 @@ export function PerformanceDashboard() {
   const router = useRouter()
   const { locale, t } = useLanguage()
   const { role, organization } = useActiveOrganization()
+  const cplBasis = organization?.dashboardCplBasis ?? "leads"
   const hiddenMetrics = useMemo(
-    () => organization?.dashboardHiddenMetrics ?? [],
-    [organization?.dashboardHiddenMetrics]
+    () => dashboardHiddenMetrics(organization?.dashboardHiddenMetrics ?? [], cplBasis),
+    [organization?.dashboardHiddenMetrics, cplBasis]
   )
   const { animateBoardEnter, markWorkspaceWarm } = useClientNavigation()
   const {
@@ -128,8 +134,13 @@ export function PerformanceDashboard() {
     [leads, measuredRange]
   )
 
-  // A hidden metric in the URL (old link) falls back to revenue.
-  const chartMetricId = hiddenMetrics.includes(view.metric) ? "revenue" : view.metric
+  // A hidden metric in the URL (old link) falls back to revenue; CPL and CPQL map to the one shown.
+  const chartMetricId =
+    view.metric === "cpl" || view.metric === "cpql"
+      ? cplMetricFor(cplBasis)
+      : isMetricVisible(view.metric, hiddenMetrics)
+        ? view.metric
+        : "revenue"
   const chartComparisonLabel =
     view.comparisonEnabled &&
     view.comparisonRange &&

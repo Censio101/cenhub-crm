@@ -165,6 +165,7 @@ export type OrganizationDetailsPatch = Partial<
     | "website_url"
     | "hvidbjerg_partner"
     | "dashboard_hidden_metrics"
+    | "dashboard_cpl_basis"
   >
 >
 

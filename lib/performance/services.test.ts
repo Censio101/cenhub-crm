@@ -110,6 +110,7 @@ describe("service filter", () => {
       "leads",
       "cac",
       "cpl",
+      "cpql",
       "adSpend",
       "closeRate",
     ]
@@ -126,6 +127,7 @@ describe("service filter", () => {
       "Leads",
       "CAC",
       "CPL",
+      "CPQL",
       "Annoncebudget",
       "Close rate",
     ])

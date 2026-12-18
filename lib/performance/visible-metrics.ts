@@ -15,11 +15,37 @@ const SINGLE_KPI_IDS: readonly MetricId[] = [
   "closeRate",
 ]
 
-/** Pairs that share one card, in the order they are merged when there are too many metrics. */
-const MERGE_GROUPS: readonly (readonly [MetricId, MetricId])[] = [
-  ["cpl", "leads"],
+/**
+ * Pairs that share one card, in the order they are merged when there are too many metrics.
+ * CPL and CPQL never show together (see `dashboardHiddenMetrics`), so the first group is a pair.
+ */
+const MERGE_GROUPS: readonly (readonly MetricId[])[] = [
+  ["cpl", "cpql", "leads"],
   ["ltv", "cac"],
 ]
+
+export type CplBasis = "leads" | "qualified"
+
+export function parseCplBasis(value: unknown): CplBasis {
+  return value === "qualified" ? "qualified" : "leads"
+}
+
+/**
+ * The metrics the dashboard hides for this client. With the qualified basis CPL is hidden,
+ * which shows CPQL in its place, so there is always exactly one cost-per-lead card.
+ */
+export function dashboardHiddenMetrics(
+  hidden: readonly MetricId[],
+  cplBasis: CplBasis
+): MetricId[] {
+  if (cplBasis !== "qualified" || hidden.includes("cpl")) return [...hidden]
+  return [...hidden, "cpl"]
+}
+
+/** The cost-per-lead metric the client uses, for a chart choice saved as the other one. */
+export function cplMetricFor(cplBasis: CplBasis): MetricId {
+  return cplBasis === "qualified" ? "cpql" : "cpl"
+}
 
 export type KpiCardLayout =
   | { kind: "single"; id: MetricId }
@@ -37,7 +63,9 @@ export function parseHiddenMetrics(value: unknown): MetricId[] {
   return [...seen]
 }
 
+/** CPQL replaces CPL: it is shown only for a client whose CPL is hidden by `dashboardHiddenMetrics`. */
 export function isMetricVisible(id: MetricId, hidden: readonly MetricId[]): boolean {
+  if (id === "cpql") return hidden.includes("cpl") && !hidden.includes("cpql")
   return !hidden.includes(id)
 }
 
@@ -45,7 +73,6 @@ export function filterVisibleMetrics(
   metrics: MetricDefinition[],
   hidden: readonly MetricId[]
 ): MetricDefinition[] {
-  if (hidden.length === 0) return metrics
   return metrics.filter((metric) => isMetricVisible(metric.id, hidden))
 }
 
@@ -64,7 +91,7 @@ export function buildKpiLayout(hidden: readonly MetricId[]): KpiCardLayout[] {
   const cards: KpiCardLayout[] = singles.map((id) => ({ kind: "single", id }))
   for (const group of groups) {
     if (group.length === 2 && merges > 0) {
-      cards.push({ kind: "pair", ids: [group[0], group[1]] })
+      cards.push({ kind: "pair", ids: [group[0], group[1]] as const })
       merges -= 1
     } else {
       for (const id of group) cards.push({ kind: "single", id })

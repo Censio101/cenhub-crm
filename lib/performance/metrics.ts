@@ -97,6 +97,20 @@ export const METRICS: MetricDefinition[] = [
     compute: (totals) => safeDivide(totals.adSpend, totals.leads),
   },
   {
+    id: "cpql",
+    label: "CPQL",
+    explanation: "Pris pr. kvalificeret lead",
+    description:
+      "Pris pr. kvalificeret lead. Annonceudgift pr. lead der er nået til Venter på kunden, Kunden venter på os, Afventer tilbud, Tilbud sendt eller Vundet kunde.",
+    format: "currency",
+    positiveDirection: "down",
+    showInKpiGrid: true,
+    showInChart: true,
+    showInTable: false,
+    nullHint: "Ingen kvalificerede leads i perioden",
+    compute: (totals) => safeDivide(totals.adSpend, totals.qualified ?? 0),
+  },
+  {
     id: "adSpend",
     label: "Annoncebudget",
     description: "Samlet annonceudgift i den valgte periode.",
@@ -192,6 +206,7 @@ export const KPI_CARD_ORDER = [
   "leads",
   "cac",
   "cpl",
+  "cpql",
   "adSpend",
   "closeRate",
 ] as const
