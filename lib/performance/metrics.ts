@@ -98,17 +98,20 @@ export const METRICS: MetricDefinition[] = [
   },
   {
     id: "cpql",
-    label: "CPQL",
-    explanation: "Pris pr. kvalificeret lead",
+    label: "Kvalificerede leads",
+    explanation: "Antal kvalificerede leads",
     description:
-      "Pris pr. kvalificeret lead. Annonceudgift pr. lead der er nået til Venter på kunden, Kunden venter på os, Afventer tilbud, Tilbud sendt eller Vundet kunde.",
-    format: "currency",
-    positiveDirection: "down",
+      "Antal leads der er nået til Venter på kunden, Kunden venter på os, Afventer tilbud, Tilbud sendt eller Vundet kunde.",
+    format: "integer",
+    positiveDirection: "up",
     showInKpiGrid: true,
     showInChart: true,
     showInTable: false,
     nullHint: "Ingen kvalificerede leads i perioden",
-    compute: (totals) => safeDivide(totals.adSpend, totals.qualified ?? 0),
+    compute: (totals) => {
+      const qualified = totals.qualified ?? 0
+      return qualified > 0 ? qualified : null
+    },
   },
   {
     id: "adSpend",

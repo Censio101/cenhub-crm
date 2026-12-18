@@ -32,7 +32,6 @@ const METRIC_COPY: Record<MetricId, MetricCopy> = {
   cpql: {
     label: "metricCpql",
     description: "metricCpqlDesc",
-    explanation: "metricCpqlExplanation",
     nullHint: "metricCpqlNull",
   },
   adSpend: { label: "metricAdSpend", description: "metricAdSpendDesc" },

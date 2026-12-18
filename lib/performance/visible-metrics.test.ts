@@ -98,7 +98,7 @@ describe("cost per lead basis", () => {
     expect(parseCplBasis("other")).toBe("leads")
   })
 
-  it("divides ad spend by qualified leads, and is empty without them", () => {
+  it("counts qualified leads, and is empty when there are none", () => {
     const cpql = getMetric("cpql")
     const base = {
       leads: 40,
@@ -109,8 +109,8 @@ describe("cost per lead basis", () => {
       ltv: null,
       quotes: 0,
     }
-    expect(cpql.compute({ ...base, qualified: 10 })).toBe(800)
+    expect(cpql.compute({ ...base, qualified: 10 })).toBe(10)
+    expect(cpql.format).toBe("integer")
     expect(cpql.compute({ ...base, qualified: 0 })).toBeNull()
-    expect(getMetric("cpl").compute({ ...base, qualified: 10 })).toBe(200)
   })
 })

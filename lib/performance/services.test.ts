@@ -127,7 +127,7 @@ describe("service filter", () => {
       "Leads",
       "CAC",
       "CPL",
-      "CPQL",
+      "Kvalificerede leads",
       "Annoncebudget",
       "Close rate",
     ])

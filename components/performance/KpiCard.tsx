@@ -34,12 +34,12 @@ const KPI_ICONS: Record<MetricId, LucideIcon> = {
   customers: UsersIcon,
   leads: ContactRoundIcon,
   cpl: MousePointerClickIcon,
-  cpql: MousePointerClickIcon,
+  cpql: ContactRoundIcon,
   adSpend: MegaphoneIcon,
   closeRate: PercentIcon,
 }
 
-const KPI_EXPLANATION_IDS = new Set<MetricId>(["ltv", "cac", "cpl", "cpql", "roas"])
+const KPI_EXPLANATION_IDS = new Set<MetricId>(["ltv", "cac", "cpl", "roas"])
 
 function formatValue(metric: MetricDefinition, value: number | null): string {
   if (value == null) return "–"
