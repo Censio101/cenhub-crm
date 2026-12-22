@@ -956,6 +956,11 @@ export const en: Messages = {
   loginInviteSessionError:
     "Your invitation session expired. Open the invite email again and click Accept invitation.",
   loginInvalidLink: "Invalid login link.",
+  loggedOutTitle: "You are signed out",
+  loggedOutDescription: "Sign in again to see your dashboard.",
+  loggedOutDescriptionNoSupabase:
+    "Your session was cleared in this browser. Sign in again to continue.",
+  loggedOutSignInAgain: "Sign in again",
   inviteAcceptTitle: "Accept your invitation",
   inviteAcceptDescription:
     "Click the button below to continue. This extra step keeps email scanners from invalidating your invite link.",

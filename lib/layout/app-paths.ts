@@ -4,9 +4,9 @@ export function isLoggedOutPath(pathname: string) {
   return LOGGED_OUT_PATHS.has(pathname)
 }
 
-/** Full-screen sign-in, matching Censio Internal. No app header. */
+/** Full-screen sign-in and signed-out screens. No app header. */
 export function isLoginScreenPath(pathname: string) {
-  return pathname === "/login"
+  return pathname === "/login" || pathname === "/logget-ud"
 }
 
 export function isAuthPath(pathname: string) {

@@ -5,13 +5,15 @@ import Image from "next/image"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { cn } from "cn"
 
-/** Shared layout for /login, matching the Censio Internal sign-in screen. */
+/** Shared layout for /login and /logget-ud, matching the Censio Internal sign-in screen. */
 export function GuestAuthPageFrame({
   children,
   className,
+  subtitle,
 }: {
   children: React.ReactNode
   className?: string
+  subtitle?: string
 }) {
   const { t } = useLanguage()
 
@@ -49,7 +51,7 @@ export function GuestAuthPageFrame({
               {t("loginHeading")}
             </h1>
           </div>
-          <p className="text-sm text-white/70">{t("loginDescription")}</p>
+          <p className="text-sm text-white/70">{subtitle ?? t("loginDescription")}</p>
         </div>
         {children}
       </div>

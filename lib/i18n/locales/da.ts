@@ -960,6 +960,11 @@ const daMessages = {
   loginInviteSessionError:
     "Din invitationssession udløb. Åbn invitations-e-mailen igen og klik Acceptér invitation.",
   loginInvalidLink: "Ugyldigt login-link.",
+  loggedOutTitle: "Du er logget ud",
+  loggedOutDescription: "Log ind igen for at se jeres dashboard.",
+  loggedOutDescriptionNoSupabase:
+    "Din session er ryddet i denne browser. Log ind igen for at fortsætte.",
+  loggedOutSignInAgain: "Log ind igen",
   inviteAcceptTitle: "Acceptér din invitation",
   inviteAcceptDescription:
     "Klik på knappen herunder for at fortsætte. Dette ekstra trin sikrer, at e-mail-scannere ikke ugyldiggør dit invitationslink.",
