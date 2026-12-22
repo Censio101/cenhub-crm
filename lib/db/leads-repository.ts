@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { syncCustomerForWonLead } from "@/lib/db/customers-sync"
 import {
+  leadAuditSnapshot,
   recordLeadAuditEvent,
   type LeadAuditContext,
 } from "@/lib/db/lead-audit-repository"
@@ -20,27 +21,10 @@ import { queueLeadStageEventsAfterResponse } from "@/lib/meta/capi-outbox"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { isSupabaseConfigured } from "@/lib/supabase/config"
 
-/** The lead's name, email and phone for a history row, read before the row disappears. Best-effort. */
-export type LeadAuditSnapshot = {
-  leadName: string | null
-  leadEmail: string | null
-  leadPhone: string | null
-}
-
-export function leadAuditSnapshot(
-  lead: { full_name?: string | null; email?: string | null; phone?: string | null } | null | undefined
-): LeadAuditSnapshot {
-  return {
-    leadName: lead?.full_name ?? null,
-    leadEmail: lead?.email ?? null,
-    leadPhone: lead?.phone ?? null,
-  }
-}
-
 async function leadSnapshotsForAudit(
   organizationId: string,
   leadIds: readonly string[]
-): Promise<Map<string, LeadAuditSnapshot>> {
+): Promise<Map<string, ReturnType<typeof leadAuditSnapshot>>> {
   try {
     const { data } = await createAdminClient()
       .from("leads")

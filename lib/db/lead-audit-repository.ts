@@ -43,6 +43,17 @@ export function leadAuditActor(
   }
 }
 
+/** The lead's name, email and phone, kept on the history row so a deleted lead can still be identified. */
+export function leadAuditSnapshot(
+  lead: { full_name?: string | null; email?: string | null; phone?: string | null } | null | undefined
+) {
+  return {
+    leadName: lead?.full_name ?? null,
+    leadEmail: lead?.email ?? null,
+    leadPhone: lead?.phone ?? null,
+  }
+}
+
 type LeadAuditDetails = {
   leadName?: string | null
   /** Email and phone at the time, so a deleted lead can still be identified. */

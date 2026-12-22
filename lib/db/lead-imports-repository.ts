@@ -5,7 +5,7 @@ import { leadToInsertRow } from "@/lib/db/lead-mapper"
 import type { LeadRow } from "@/lib/db/types"
 import type { Lead } from "@/lib/leads"
 import { recordLeadAuditEvent, type LeadAuditContext } from "@/lib/db/lead-audit-repository"
-import { leadAuditSnapshot } from "@/lib/db/leads-repository"
+import { leadAuditSnapshot } from "@/lib/db/lead-audit-repository"
 
 export type LeadImportStatus = "running" | "done" | "undone"
 
