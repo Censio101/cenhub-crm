@@ -20,6 +20,9 @@ type LanguageContextValue = {
   t: (key: MessageKey, vars?: Record<string, string | number>) => string
 }
 
+/** The server does not know the stored locale, so it always renders Danish. */
+const SERVER_LOCALE: Locale = "da"
+
 const LanguageContext = createContext<LanguageContextValue | null>(null)
 
 const localeListeners = new Set<() => void>()
@@ -67,7 +70,7 @@ export function LanguageProvider({
   const locale = useSyncExternalStore(
     subscribeToLocale,
     () => readStoredLocale(storageKey),
-    (): Locale => "da"
+    () => SERVER_LOCALE
   )
 
   const setLocale = useCallback(
@@ -104,10 +107,25 @@ export function LanguageProvider({
   )
 }
 
-export function useLanguage() {
+const subscribeToNothing = () => () => {}
+
+const translateServerLocale: LanguageContextValue["t"] = (key, vars) =>
+  translate(SERVER_LOCALE, key, vars)
+
+export function useLanguage(): LanguageContextValue {
   const context = useContext(LanguageContext)
+  // Content inside <Suspense> can hydrate after the provider has already switched to the
+  // stored locale. It must still match the server HTML first, then switch.
+  const hydrated = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false
+  )
   if (!context) {
     throw new Error("useLanguage must be used within LanguageProvider")
+  }
+  if (!hydrated && context.locale !== SERVER_LOCALE) {
+    return { ...context, locale: SERVER_LOCALE, t: translateServerLocale }
   }
   return context
 }

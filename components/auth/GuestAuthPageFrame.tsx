@@ -16,10 +16,11 @@ export function GuestAuthPageFrame({
 }) {
   const { t } = useLanguage()
 
+  // overflow-clip, not auto: the glows reach past the edges and must not make this area scroll.
   return (
     <div
       className={cn(
-        "relative flex min-h-dvh w-full max-w-full flex-col items-center overflow-x-hidden overflow-y-auto px-4 pt-8 pb-6 sm:pt-12",
+        "relative flex min-h-dvh w-full max-w-full flex-col items-center overflow-clip px-4 pt-8 pb-6 sm:pt-12",
         className
       )}
     >
