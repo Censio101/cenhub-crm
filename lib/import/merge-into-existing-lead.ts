@@ -56,6 +56,8 @@ export async function mergeImportRowIntoExistingLead(
   const patch = buildImportMergePatch(existing, incoming)
   if (!patch) return false
   if (options.dryRun) return true
-  await updateLeadById(supabase, organizationId, existingLeadId, patch)
+  await updateLeadById(supabase, organizationId, existingLeadId, patch, {
+    source: "import",
+  })
   return true
 }

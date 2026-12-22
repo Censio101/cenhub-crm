@@ -6,6 +6,7 @@ import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 
 import { StatCardSkeleton, TableSkeleton } from "@/components/admin/AdminLoading"
+import { LeadChangeLogSection } from "@/components/admin/LeadChangeLogSection"
 import { AccessLogEventCount, LogStatusBar } from "@/components/admin/LogStatusBar"
 import { adminOutlineButtonClass, adminSectionCardClass } from "@/components/admin/admin-ui-styles"
 import type { SheetFilterChip } from "@/components/leads/LeadSheetActiveFilters"
@@ -299,8 +300,12 @@ export function AccessLogBoard({
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <header className="flex flex-col gap-4">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight sm:text-3xl">{t("accessLogTitle")}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("accessLogDescription")}</p>
+          <h1 className="text-2xl font-medium tracking-tight sm:text-3xl">
+            {t(lockedSlug ? "clientLogTitle" : "accessLogTitle")}
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            {t(lockedSlug ? "clientLogDescription" : "accessLogDescription")}
+          </p>
         </div>
         {showAudienceTabs ? (
           <div className="flex w-fit gap-1 rounded-xl bg-[#f3ece4] p-1">
@@ -349,6 +354,9 @@ export function AccessLogBoard({
         )}
       </div>
 
+      {lockedSlug ? (
+        <h2 className="text-lg font-medium tracking-tight">{t("clientLogSignInsTitle")}</h2>
+      ) : null}
       <section className={adminSectionCardClass}>
         <div className="flex flex-col gap-3 p-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
@@ -639,6 +647,8 @@ export function AccessLogBoard({
             </div>
           </div>
       </section>
+
+      {lockedSlug ? <LeadChangeLogSection clientSlug={lockedSlug} /> : null}
     </div>
   )
 }

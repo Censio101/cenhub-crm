@@ -6,6 +6,7 @@ import {
 } from "@/lib/auth/require-organization-context"
 import { canDeleteLeads } from "@/lib/auth/permissions"
 import type { LeadPatch } from "@/lib/db/lead-mapper"
+import { leadAuditActor } from "@/lib/db/lead-audit-repository"
 import { deleteLeadById, updateLeadById, usesDatabaseLeads } from "@/lib/db/leads-repository"
 import { resolveClientDashboardSheet } from "@/lib/db/lead-sheet-repository"
 import { stripHiddenCustomFields } from "@/lib/lead-sheet/client-visibility"
@@ -74,7 +75,8 @@ export async function PATCH(request: Request, context: RouteContext) {
       supabase,
       session.organization.id,
       id,
-      safePatch
+      safePatch,
+      leadAuditActor(session)
     )
 
     return NextResponse.json({
@@ -113,9 +115,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
         : await createClient()
 
     await deleteLeadById(supabase, session.organization.id, id, {
-      actorUserId: session.userId,
-      actorRole: session.role,
-      source: "api",
+      ...leadAuditActor(session),
     })
     return NextResponse.json({ ok: true, source: "supabase" })
   } catch (error) {

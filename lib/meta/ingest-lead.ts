@@ -17,6 +17,7 @@ import {
 } from "@/lib/meta/meta-field-mapping"
 import { graphFetch } from "@/lib/meta/token"
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { recordLeadAuditEvent } from "@/lib/db/lead-audit-repository"
 
 const LEAD_FIELDS = "id,created_time,field_data,ad_id,form_id"
 const RETRY_DELAYS_MS = [0, 1000, 2000, 4000]
@@ -109,6 +110,15 @@ export async function ingestMetaLead(
   if (inserted.status === "won") {
     await syncCustomerForWonLead(inserted)
   }
+
+  await recordLeadAuditEvent(
+    supabase,
+    organizationId,
+    inserted.id,
+    "created",
+    { source: "meta" },
+    { leadName: inserted.full_name }
+  )
 
   return { created: true, leadId: inserted.id }
 }

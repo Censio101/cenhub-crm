@@ -4,6 +4,7 @@ import { adminErrorResponse, requireCensioAdmin } from "@/lib/auth/require-censi
 import { finishLeadImport, getLeadImport, undoLeadImport } from "@/lib/db/lead-imports-repository"
 import { getOrganizationBySlug } from "@/lib/db/organizations-repository"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { leadAuditActor } from "@/lib/db/lead-audit-repository"
 
 type RouteContext = { params: Promise<{ slug: string; importId: string }> }
 
@@ -48,14 +49,14 @@ export async function PATCH(request: Request, context: RouteContext) {
 /** Undo: deletes exactly the leads this import created. */
 export async function DELETE(_request: Request, context: RouteContext) {
   try {
-    await requireCensioAdmin()
+    const adminSession = await requireCensioAdmin()
     const loaded = await load(context)
     if (loaded.error) return loaded.error
     const { admin, organization, record } = loaded
     if (record.status === "undone") {
       return NextResponse.json({ error: "This import was already undone" }, { status: 409 })
     }
-    const removed = await undoLeadImport(admin, organization.id, record.id)
+    const removed = await undoLeadImport(admin, organization.id, record.id, leadAuditActor(adminSession))
     return NextResponse.json({ ok: true, removed })
   } catch (error) {
     return adminErrorResponse(error)

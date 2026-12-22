@@ -4,6 +4,7 @@ import { customerPayloadFromLead } from "@/lib/db/customers-sync"
 import { leadToInsertRow } from "@/lib/db/lead-mapper"
 import type { LeadRow } from "@/lib/db/types"
 import type { Lead } from "@/lib/leads"
+import { recordLeadAuditEvent, type LeadAuditContext } from "@/lib/db/lead-audit-repository"
 
 export type LeadImportStatus = "running" | "done" | "undone"
 
@@ -161,8 +162,16 @@ export async function finishLeadImport(
 export async function undoLeadImport(
   supabase: SupabaseClient,
   organizationId: string,
-  importId: string
+  importId: string,
+  undoActor: LeadAuditContext = {}
 ): Promise<number> {
+  const { data: doomed, error: readError } = await supabase
+    .from("leads")
+    .select("id, full_name")
+    .eq("organization_id", organizationId)
+    .eq("import_id", importId)
+  if (readError) throw readError
+
   const { data, error } = await supabase
     .from("leads")
     .delete()
@@ -170,6 +179,19 @@ export async function undoLeadImport(
     .eq("import_id", importId)
     .select("id")
   if (error) throw error
+
+  const removedIds = new Set(((data ?? []) as { id: string }[]).map((lead) => lead.id))
+  for (const lead of (doomed ?? []) as { id: string; full_name: string | null }[]) {
+    if (!removedIds.has(lead.id)) continue
+    await recordLeadAuditEvent(
+      supabase,
+      organizationId,
+      lead.id,
+      "hard_deleted",
+      { ...undoActor, source: "import", metadata: { importId } },
+      { leadName: lead.full_name }
+    )
+  }
 
   const { error: updateError } = await supabase
     .from("lead_imports")
@@ -199,6 +221,7 @@ export async function insertImportedLeads(
   if (error) throw error
 
   const inserted = (data ?? []) as LeadRow[]
+  await recordImportedLeadsCreated(supabase, organizationId, importId, inserted)
   const won = inserted.filter((row) => row.status === "won")
   if (won.length > 0) {
     const { error: customerError } = await supabase
@@ -207,6 +230,25 @@ export async function insertImportedLeads(
     if (customerError) throw customerError
   }
   return inserted.length
+}
+
+/** History rows for imported leads. Best-effort, like every other history write. */
+async function recordImportedLeadsCreated(
+  supabase: SupabaseClient,
+  organizationId: string,
+  importId: string | null,
+  inserted: readonly LeadRow[]
+): Promise<void> {
+  for (const row of inserted) {
+    await recordLeadAuditEvent(
+      supabase,
+      organizationId,
+      row.id,
+      "created",
+      { source: "import", metadata: importId ? { importId } : {} },
+      { leadName: row.full_name }
+    )
+  }
 }
 
 /** Which of these emails / phone keys already belong to a lead of this client. */

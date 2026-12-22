@@ -20,6 +20,7 @@ import { isLeadStatusId, type Lead } from "@/lib/leads"
 import { isOnboardingContactEmailValid } from "@/lib/onboarding/application-input"
 import { enforceBulkListRateLimit } from "@/lib/security/enforce-bulk-list-rate-limit"
 import { createClient } from "@/lib/supabase/server"
+import { leadAuditActor } from "@/lib/db/lead-audit-repository"
 
 export async function GET() {
   try {
@@ -142,6 +143,8 @@ export async function POST(request: Request) {
       formStatus: null,
       status: isLeadStatusId(input.status) ? input.status : "new_waiting_call",
       customFields: normalized.customFields,
+    }, {
+      audit: leadAuditActor(ctx),
     })
     return NextResponse.json({
       lead: stripHiddenCustomFields(lead, hiddenCustomKeys),

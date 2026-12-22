@@ -123,6 +123,8 @@ export async function mergeFunnelStepIntoExistingLead(
   )
   if (Object.keys(patch).length === 0) return false
 
-  await updateLeadById(supabase, organizationId, existingLeadId, patch)
+  await updateLeadById(supabase, organizationId, existingLeadId, patch, {
+    source: "webhook",
+  })
   return true
 }

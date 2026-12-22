@@ -14,10 +14,37 @@ import {
   type LeadPatch,
 } from "@/lib/db/lead-mapper"
 import type { LeadRow } from "@/lib/db/types"
+import { diffLeadRows } from "@/lib/leads/lead-change-diff"
 import { MOCK_LEADS, type Lead } from "@/lib/leads"
 import { queueLeadStageEventsAfterResponse } from "@/lib/meta/capi-outbox"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { isSupabaseConfigured } from "@/lib/supabase/config"
+
+/** Lead names for history rows, read before the rows disappear. Best-effort. */
+async function leadNamesForAudit(
+  organizationId: string,
+  leadIds: readonly string[]
+): Promise<Map<string, string>> {
+  try {
+    const { data } = await createAdminClient()
+      .from("leads")
+      .select("id, full_name")
+      .eq("organization_id", organizationId)
+      .in("id", [...leadIds])
+    return new Map(
+      ((data ?? []) as { id: string; full_name: string | null }[]).map((lead) => [
+        lead.id,
+        lead.full_name ?? "",
+      ])
+    )
+  } catch {
+    return new Map()
+  }
+}
+
+async function leadNameForAudit(organizationId: string, leadId: string): Promise<string | null> {
+  return (await leadNamesForAudit(organizationId, [leadId])).get(leadId) ?? null
+}
 
 export async function getLeadById(
   supabase: SupabaseClient,
@@ -79,10 +106,14 @@ export async function createLead(
   const inserted = data as LeadRow
   await syncCustomerForWonLead(inserted)
   queueLeadStageEventsAfterResponse(inserted, null)
-  await recordLeadAuditEvent(supabase, organizationId, inserted.id, "created", {
-    ...audit,
-    source: audit?.source ?? "api",
-  })
+  await recordLeadAuditEvent(
+    supabase,
+    organizationId,
+    inserted.id,
+    "created",
+    { ...audit, source: audit?.source ?? "api" },
+    { leadName: inserted.full_name }
+  )
   return leadRowToLead(inserted)
 }
 
@@ -138,10 +169,18 @@ export async function updateLeadById(
   const updatedRow = updated as LeadRow
   await syncCustomerForWonLead(updatedRow)
   queueLeadStageEventsAfterResponse(updatedRow, row.status)
-  await recordLeadAuditEvent(supabase, organizationId, leadId, "updated", {
-    ...audit,
-    source: audit.source ?? "api",
-  })
+  // Only a save that really changed a value goes in the history.
+  const changes = diffLeadRows(row, updatedRow)
+  if (changes.length > 0) {
+    await recordLeadAuditEvent(
+      supabase,
+      organizationId,
+      leadId,
+      "updated",
+      { ...audit, source: audit.source ?? "api" },
+      { leadName: updatedRow.full_name, changes }
+    )
+  }
 
   return leadRowToLead(updatedRow)
 }
@@ -152,6 +191,7 @@ export async function deleteLeadById(
   leadId: string,
   audit: LeadAuditContext = {}
 ): Promise<void> {
+  const leadName = await leadNameForAudit(organizationId, leadId)
   const { error: rpcError } = await supabase.rpc("soft_delete_lead", { p_lead_id: leadId })
   if (rpcError) {
     const msg = rpcError.message ?? "Failed to delete lead"
@@ -176,10 +216,14 @@ export async function deleteLeadById(
 
   await admin.from("customers").delete().eq("lead_id", leadId)
 
-  await recordLeadAuditEvent(supabase, organizationId, leadId, "soft_deleted", {
-    ...audit,
-    source: audit.source ?? "api",
-  })
+  await recordLeadAuditEvent(
+    supabase,
+    organizationId,
+    leadId,
+    "soft_deleted",
+    { ...audit, source: audit.source ?? "api" },
+    { leadName }
+  )
 }
 
 /** Censio admin: permanently remove rows (bulk cleanup). */
@@ -191,11 +235,16 @@ export async function hardDeleteLeadsByIds(
 ): Promise<number> {
   if (leadIds.length === 0) return 0
 
+  const names = await leadNamesForAudit(organizationId, leadIds)
   for (const leadId of leadIds) {
-    await recordLeadAuditEvent(supabase, organizationId, leadId, "hard_deleted", {
-      ...audit,
-      source: audit.source ?? "api",
-    })
+    await recordLeadAuditEvent(
+      supabase,
+      organizationId,
+      leadId,
+      "hard_deleted",
+      { ...audit, source: audit.source ?? "api" },
+      { leadName: names.get(leadId) ?? null }
+    )
   }
 
   const admin = createAdminClient()
@@ -244,10 +293,14 @@ export async function restoreLeadById(
   if (error) throw error
   const row = data as LeadRow
   await syncCustomerForWonLead(row)
-  await recordLeadAuditEvent(supabase, organizationId, leadId, "restored", {
-    ...audit,
-    source: audit.source ?? "api",
-  })
+  await recordLeadAuditEvent(
+    supabase,
+    organizationId,
+    leadId,
+    "restored",
+    { ...audit, source: audit.source ?? "api" },
+    { leadName: row.full_name }
+  )
   return leadRowToLead(row)
 }
 

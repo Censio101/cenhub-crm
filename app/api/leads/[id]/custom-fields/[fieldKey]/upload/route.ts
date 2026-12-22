@@ -14,6 +14,8 @@ import {
 import type { LeadRow } from "@/lib/db/types"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
+import { leadAuditActor, recordLeadAuditEvent } from "@/lib/db/lead-audit-repository"
+import { diffLeadRows } from "@/lib/leads/lead-change-diff"
 
 const MAX_BYTES = 5 * 1024 * 1024
 
@@ -85,6 +87,18 @@ export async function POST(request: Request, context: Ctx) {
       .single()
 
     if (updateError) throw updateError
+
+    const changes = diffLeadRows(row, updated as LeadRow)
+    if (changes.length > 0) {
+      await recordLeadAuditEvent(
+        supabase,
+        ctx.organization.id,
+        leadId,
+        "updated",
+        leadAuditActor(ctx),
+        { leadName: (updated as LeadRow).full_name, changes }
+      )
+    }
 
     return NextResponse.json({ lead: leadRowToLead(updated as LeadRow), path })
   } catch (error) {

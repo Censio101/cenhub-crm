@@ -8,6 +8,7 @@ import { hardDeleteLeadsByIds, usesDatabaseLeads } from "@/lib/db/leads-reposito
 import { parseUuidList } from "@/lib/services/types"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
+import { leadAuditActor } from "@/lib/db/lead-audit-repository"
 
 export async function POST(request: Request) {
   try {
@@ -37,9 +38,7 @@ export async function POST(request: Request) {
         : await createClient()
 
     const deleted = await hardDeleteLeadsByIds(supabase, session.organization.id, ids, {
-      actorUserId: session.userId,
-      actorRole: session.role,
-      source: "api",
+      ...leadAuditActor(session),
     })
     return NextResponse.json({ ok: true, deleted, source: "supabase" })
   } catch (error) {
