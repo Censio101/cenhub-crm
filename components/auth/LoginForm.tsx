@@ -5,6 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { FormEvent, useCallback, useEffect, useState } from "react"
 import { EyeIcon, EyeOffIcon, Loader2Icon } from "lucide-react"
 
+import {
+  authCardClass,
+  authFieldClass,
+  authFocusRing,
+  authPrimaryButtonClass,
+  authSecondaryButtonClass,
+} from "@/components/auth/auth-styles"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { useAutoDismiss } from "@/hooks/useAutoDismiss"
 import { useSession } from "@/components/session/SessionProvider"
@@ -16,12 +23,6 @@ import {
 import { FormNotice } from "@/components/ui/form-notice"
 import { safeNextPath } from "@/lib/auth/safe-next-path"
 import { cn } from "cn"
-
-const fieldClass =
-  "h-11 w-full min-w-0 rounded-xl border border-white/15 bg-black/25 px-3 text-base text-white outline-none placeholder:text-white/35 focus:border-[#E4660C]/80 focus:ring-1 focus:ring-[#E4660C]/50"
-
-const formCardClass =
-  "rounded-[22px] border border-white/10 bg-[#1a1614]/85 px-4 py-7 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur-md sm:px-6"
 
 function safeLoginNextPath(raw: string | null): string {
   return safeNextPath(raw, "/")
@@ -177,7 +178,7 @@ export function LoginForm() {
 
   async function handleForgotPassword() {
     if (!configured || !email.trim()) {
-      setError(t("loginEmailRequired"))
+      setError(t("loginResetEmailRequired"))
       return
     }
 
@@ -204,12 +205,12 @@ export function LoginForm() {
 
   if (!isBrowserSupabaseConfigured()) {
     return (
-      <div className={formCardClass}>
+      <div className={authCardClass}>
         <p className="text-sm text-white/75">{t("loginSupabaseMissingTitle")}</p>
         <p className="mt-2 text-sm text-white/60">{t("loginSupabaseMissingDescription")}</p>
         <Link
           href="/"
-          className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#E4660C] text-sm font-medium text-white hover:bg-[#f07820]"
+          className={cn(authPrimaryButtonClass, "mt-5")}
         >
           {t("loginGoToDashboard")}
         </Link>
@@ -219,7 +220,7 @@ export function LoginForm() {
 
   return (
     <form
-      className={formCardClass}
+      className={authCardClass}
       method="post"
       action="/login"
       onSubmit={handlePasswordLogin}
@@ -239,14 +240,17 @@ export function LoginForm() {
             setEmail(event.target.value)
             setError(null)
           }}
-          className={fieldClass}
+          className={authFieldClass}
           placeholder={t("loginEmailPlaceholder")}
           disabled={loginBusy || loading}
         />
       </label>
-      <label htmlFor="login-password" className="mt-4 grid gap-1.5">
-        <span className="text-sm text-white/75">{t("password")}</span>
-        <span className="relative block">
+      {/* The reset button comes after the field in the DOM, so Tab goes email, password, then reset. */}
+      <div className="relative mt-4 grid gap-1.5">
+        <label htmlFor="login-password" className="justify-self-start text-sm text-white/75">
+          {t("password")}
+        </label>
+        <div className="relative">
           <input
             id="login-password"
             name="password"
@@ -258,12 +262,15 @@ export function LoginForm() {
               setPassword(event.target.value)
               setError(null)
             }}
-            className={cn(fieldClass, "pr-11")}
+            className={cn(authFieldClass, "pr-11")}
             disabled={loginBusy || loading}
           />
           <button
             type="button"
-            className="absolute top-1/2 right-2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-white/60 hover:text-white disabled:pointer-events-none disabled:opacity-50"
+            className={cn(
+              "absolute top-1/2 right-2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-white/60 hover:text-white disabled:pointer-events-none disabled:opacity-50",
+              authFocusRing
+            )}
             disabled={loginBusy || loading}
             aria-label={passwordVisible ? t("portalPasswordHide") : t("portalPasswordShow")}
             aria-pressed={passwordVisible}
@@ -275,23 +282,41 @@ export function LoginForm() {
               <EyeIcon className="size-4" aria-hidden="true" />
             )}
           </button>
-        </span>
-      </label>
+        </div>
+        <button
+          type="button"
+          className={cn(
+            "absolute top-0 right-0 rounded text-sm text-white/65 underline-offset-4 hover:text-white hover:underline disabled:opacity-60",
+            authFocusRing
+          )}
+          disabled={loginBusy || loading}
+          onClick={() => {
+            void handleForgotPassword()
+          }}
+        >
+          {t("loginForgotPassword")}
+        </button>
+      </div>
 
       {error && !loginBusy ? (
         <div className="mt-4">
-          <FormNotice message={error} tone="error" onDismiss={dismissError} />
+          <FormNotice appearance="dark" message={error} tone="error" onDismiss={dismissError} />
         </div>
       ) : null}
       {message ? (
         <div className="mt-4">
-          <FormNotice message={message} tone="success" onDismiss={dismissMessage} />
+          <FormNotice
+            appearance="dark"
+            message={message}
+            tone="success"
+            onDismiss={dismissMessage}
+          />
         </div>
       ) : null}
 
       <button
         type="submit"
-        className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#E4660C] text-sm font-medium text-white hover:bg-[#f07820] disabled:opacity-60"
+        className={cn(authPrimaryButtonClass, "mt-5")}
         disabled={loginBusy || loading}
         aria-busy={loginBusy}
       >
@@ -304,9 +329,14 @@ export function LoginForm() {
           t("loginSubmit")
         )}
       </button>
+      <div className="my-4 flex items-center gap-3 text-xs text-white/60">
+        <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
+        {t("loginOr")}
+        <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
+      </div>
       <button
         type="button"
-        className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl border border-white/15 bg-transparent text-sm text-white/80 hover:bg-white/5 hover:text-white disabled:opacity-60"
+        className={authSecondaryButtonClass}
         disabled={loginBusy || loading}
         onClick={() => {
           void handleMagicLink()
@@ -314,18 +344,6 @@ export function LoginForm() {
       >
         {t("loginSendMagicLink")}
       </button>
-      <p className="mt-4 text-center">
-        <button
-          type="button"
-          className="text-sm text-white/65 underline-offset-4 hover:text-white hover:underline disabled:opacity-60"
-          disabled={loginBusy || loading}
-          onClick={() => {
-            void handleForgotPassword()
-          }}
-        >
-          {t("loginForgotPassword")}
-        </button>
-      </p>
     </form>
   )
 }

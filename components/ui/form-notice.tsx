@@ -21,6 +21,8 @@ type FormNoticeProps = {
   size?: "sm" | "md"
   dismissible?: boolean
   className?: string
+  /** "dark" is for the dark sign-in screens. */
+  appearance?: "light" | "dark"
 }
 
 const toneStyles = {
@@ -50,8 +52,41 @@ const toneStyles = {
   },
 } as const
 
-function ToneIcon({ tone }: { tone: FormNoticeProps["tone"] }) {
-  const className = cn("size-4 shrink-0", toneStyles[tone ?? "error"].icon)
+const darkToneStyles = {
+  error: {
+    box: "border-red-400/30 bg-red-500/15 text-red-100",
+    icon: "text-red-300",
+    progress: "bg-red-300/50",
+    dismiss: "text-red-200 hover:bg-white/10",
+  },
+  success: {
+    box: "border-emerald-400/30 bg-emerald-500/15 text-emerald-100",
+    icon: "text-emerald-300",
+    progress: "bg-emerald-300/50",
+    dismiss: "text-emerald-200 hover:bg-white/10",
+  },
+  warning: {
+    box: "border-amber-400/30 bg-amber-500/15 text-amber-100",
+    icon: "text-amber-300",
+    progress: "bg-amber-300/50",
+    dismiss: "text-amber-200 hover:bg-white/10",
+  },
+  info: {
+    box: "border-sky-400/30 bg-sky-500/15 text-sky-100",
+    icon: "text-sky-300",
+    progress: "bg-sky-300/50",
+    dismiss: "text-sky-200 hover:bg-white/10",
+  },
+} as const
+
+function ToneIcon({
+  tone,
+  iconClass,
+}: {
+  tone: FormNoticeProps["tone"]
+  iconClass: string
+}) {
+  const className = cn("size-4 shrink-0", iconClass)
   if (tone === "success") {
     return <CheckCircle2Icon className={className} aria-hidden="true" />
   }
@@ -181,9 +216,10 @@ export function FormNotice({
   size = "md",
   dismissible = true,
   className,
+  appearance = "light",
 }: FormNoticeProps) {
   const dismiss = useCallback(() => onDismiss(), [onDismiss])
-  const styles = toneStyles[tone]
+  const styles = (appearance === "dark" ? darkToneStyles : toneStyles)[tone]
   useAutoDismiss(autoDismissMs > 0 ? message : null, dismiss, autoDismissMs)
 
   return (
@@ -204,7 +240,7 @@ export function FormNotice({
         )}
       >
         <span className="flex items-center">
-          <ToneIcon tone={tone} />
+          <ToneIcon tone={tone} iconClass={styles.icon} />
         </span>
         <p className="min-w-0 flex-1 font-medium">{message}</p>
         {dismissible ? (
@@ -219,7 +255,10 @@ export function FormNotice({
         ) : null}
       </div>
       {autoDismissMs > 0 ? (
-        <div className="h-0.5 w-full bg-black/[0.04]" aria-hidden="true">
+        <div
+          className={cn("h-0.5 w-full", appearance === "dark" ? "bg-white/10" : "bg-black/[0.04]")}
+          aria-hidden="true"
+        >
           <div
             key={message}
             className={cn(

@@ -1,17 +1,17 @@
 "use client"
 
 import { useRouter, useSearchParams } from "next/navigation"
-import { Suspense, useEffect, useState } from "react"
+import { Suspense, useEffect } from "react"
 
-import { useLanguage } from "@/components/i18n/LanguageProvider"
+import { authCardClass } from "@/components/auth/auth-styles"
+import { GuestAuthPageFrame } from "@/components/auth/GuestAuthPageFrame"
 import { safeNextPath } from "@/lib/auth/safe-next-path"
 import { createClient, isBrowserSupabaseConfigured } from "@/lib/supabase/client"
+import { cn } from "cn"
 
 function AuthCallbackHandler() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { t } = useLanguage()
-  const [message, setMessage] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -35,8 +35,6 @@ function AuthCallbackHandler() {
         )
         return
       }
-
-      setMessage(t("authCallbackWorking"))
 
       const supabase = createClient()
       const code = searchParams.get("code")
@@ -76,32 +74,23 @@ function AuthCallbackHandler() {
     return () => {
       active = false
     }
-  }, [router, searchParams, t])
+  }, [router, searchParams])
 
-  return (
-    <div className="mx-auto flex w-full max-w-lg justify-center py-14">
-      <div className="w-full rounded-2xl border border-border bg-card px-6 py-10 text-center">
-        <div className="mx-auto size-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-        <p className="mt-4 text-sm text-muted-foreground">
-          {message ?? t("authCallbackWorking")}
-        </p>
-      </div>
-    </div>
-  )
-}
-
-function AuthCallbackFallback() {
-  return (
-    <div className="mx-auto flex w-full max-w-lg justify-center py-14">
-      <div className="h-32 w-full animate-pulse rounded-2xl bg-muted/70" />
-    </div>
-  )
+  return null
 }
 
 export default function AuthCallbackPage() {
   return (
-    <Suspense fallback={<AuthCallbackFallback />}>
-      <AuthCallbackHandler />
-    </Suspense>
+    <GuestAuthPageFrame subtitleKey="authCallbackWorking">
+      <div className={cn(authCardClass, "flex justify-center py-10")}>
+        <div
+          className="size-8 animate-spin rounded-full border-2 border-[#E4660C] border-t-transparent"
+          aria-hidden="true"
+        />
+      </div>
+      <Suspense fallback={null}>
+        <AuthCallbackHandler />
+      </Suspense>
+    </GuestAuthPageFrame>
   )
 }

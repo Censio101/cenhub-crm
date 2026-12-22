@@ -1,24 +1,25 @@
 "use client"
 
 import { useLanguage } from "@/components/i18n/LanguageProvider"
+import type { MessageKey } from "@/lib/i18n"
 import { cn } from "cn"
 
-/** Shared layout for /login and /logget-ud, matching the Censio Internal sign-in screen. */
+/** Shared layout for /login, /logget-ud and /auth/*, matching the Censio Internal sign-in screen. */
 export function GuestAuthPageFrame({
   children,
   className,
-  subtitle,
+  subtitleKey = "loginDescription",
 }: {
   children: React.ReactNode
   className?: string
-  subtitle?: string
+  subtitleKey?: MessageKey
 }) {
   const { t } = useLanguage()
 
   return (
     <div
       className={cn(
-        "relative flex min-h-dvh w-full max-w-full flex-col items-center justify-center overflow-x-hidden overflow-y-auto px-4 py-8 sm:py-12",
+        "relative flex min-h-dvh w-full max-w-full flex-col items-center overflow-x-hidden overflow-y-auto px-4 pt-8 pb-6 sm:pt-12",
         className
       )}
     >
@@ -34,15 +35,16 @@ export function GuestAuthPageFrame({
         aria-hidden="true"
         className="pointer-events-none absolute right-[-10%] bottom-[-20%] size-[28rem] rounded-full bg-black/40 blur-3xl"
       />
-      <div className="relative z-10 w-full max-w-[24rem] min-w-0">
+      <div className="relative z-10 my-auto w-full max-w-[24rem] min-w-0">
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-[2rem]">
             {t("loginHeading")}
           </h1>
-          <p className="mt-2 text-sm text-white/70">{subtitle ?? t("loginDescription")}</p>
+          <p className="mt-2 text-sm text-white/70">{t(subtitleKey)}</p>
         </div>
         {children}
       </div>
+      <p className="relative z-10 mt-8 text-xs text-white/60">{t("loginCredit")}</p>
     </div>
   )
 }

@@ -2,6 +2,7 @@
 
 import { CheckIcon, CircleIcon, XIcon } from "lucide-react"
 
+import { authFieldClass } from "@/components/auth/auth-styles"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { cn } from "cn"
 
@@ -20,26 +21,37 @@ type MatchingPasswordFieldsProps = {
   layout?: "stack" | "split"
   /** Override the input styling (e.g. match another page's fields). */
   fieldClassName?: string
+  /** "dark" is for the dark sign-in screens. */
+  appearance?: "light" | "dark"
 }
 
 export function RequirementRow({
   met,
   label,
   tone = "neutral",
+  appearance = "light",
 }: {
   met: boolean
   label: string
   tone?: "neutral" | "success" | "error"
+  appearance?: "light" | "dark"
 }) {
+  const dark = appearance === "dark"
   return (
     <li
       className={cn(
         "flex items-center gap-2 text-[13px]",
         met
-          ? "text-emerald-700"
+          ? dark
+            ? "text-emerald-300"
+            : "text-emerald-700"
           : tone === "error"
-            ? "text-red-700"
-            : "text-muted-foreground"
+            ? dark
+              ? "text-red-300"
+              : "text-red-700"
+            : dark
+              ? "text-white/65"
+              : "text-muted-foreground"
       )}
     >
       {met ? (
@@ -83,6 +95,7 @@ export function MatchingPasswordFields({
   showRequirements = true,
   layout = "stack",
   fieldClassName,
+  appearance = "light",
 }: MatchingPasswordFieldsProps) {
   const { t } = useLanguage()
   const { hasMinLength, passwordsMatch, showMismatch } = getMatchingPasswordState(
@@ -90,11 +103,18 @@ export function MatchingPasswordFields({
     confirmPassword
   )
   const custom = fieldClassName !== undefined
+  const dark = appearance === "dark"
+  const labelClass = dark
+    ? "text-white/75"
+    : cn(
+        "font-medium",
+        custom ? "text-[13px] font-semibold text-foreground" : "text-muted-foreground"
+      )
 
   return (
     <div className={cn("grid gap-5", layout === "split" && "sm:grid-cols-2")}>
       <label className="grid content-start gap-2 text-sm">
-        <span className={cn("font-medium", custom ? "text-[13px] font-semibold text-foreground" : "text-muted-foreground")}>
+        <span className={labelClass}>
           {t("newPasswordLabel")}
         </span>
         <input
@@ -105,8 +125,11 @@ export function MatchingPasswordFields({
           value={password}
           onChange={(event) => onPasswordChange(event.target.value)}
           className={cn(
-            fieldClassName ?? baseFieldClass,
+            fieldClassName ?? (dark ? authFieldClass : baseFieldClass),
+            dark && password.length > 0 && !hasMinLength && "border-amber-300/60",
+            dark && hasMinLength && "border-emerald-300/60",
             !custom &&
+              !dark &&
               (password.length > 0 && !hasMinLength
                 ? "border-amber-300 focus:ring-amber-200"
                 : hasMinLength
@@ -117,7 +140,7 @@ export function MatchingPasswordFields({
       </label>
 
       <label className="grid content-start gap-2 text-sm">
-        <span className={cn("font-medium", custom ? "text-[13px] font-semibold text-foreground" : "text-muted-foreground")}>
+        <span className={labelClass}>
           {t("confirmPasswordLabel")}
         </span>
         <input
@@ -130,8 +153,11 @@ export function MatchingPasswordFields({
           aria-invalid={showMismatch}
           aria-describedby={showRequirements ? "password-match-status" : undefined}
           className={cn(
-            fieldClassName ?? baseFieldClass,
+            fieldClassName ?? (dark ? authFieldClass : baseFieldClass),
+            dark && showMismatch && "border-red-300/60",
+            dark && passwordsMatch && "border-emerald-300/60",
             !custom &&
+              !dark &&
               (showMismatch
                 ? "border-red-300 focus:ring-red-200"
                 : passwordsMatch
@@ -144,7 +170,13 @@ export function MatchingPasswordFields({
             id="password-match-status"
             className={cn(
               "text-[13px] font-medium",
-              showMismatch ? "text-red-700" : "text-emerald-700"
+              showMismatch
+                ? dark
+                  ? "text-red-300"
+                  : "text-red-700"
+                : dark
+                  ? "text-emerald-300"
+                  : "text-emerald-700"
             )}
             role="status"
           >
@@ -156,15 +188,21 @@ export function MatchingPasswordFields({
       {showRequirements ? (
         <ul
           className={cn(
-            "grid gap-1.5 rounded-xl border border-border bg-[#faf8f6]/80 px-3.5 py-3",
+            "grid gap-1.5 rounded-xl border px-3.5 py-3",
+            dark ? "border-white/10 bg-black/20" : "border-border bg-[#faf8f6]/80",
             layout === "split" && "sm:col-span-2"
           )}
         >
-          <RequirementRow met={hasMinLength} label={t("passwordRequirementLength")} />
+          <RequirementRow
+            met={hasMinLength}
+            label={t("passwordRequirementLength")}
+            appearance={appearance}
+          />
           <RequirementRow
             met={passwordsMatch}
             label={t("passwordRequirementMatch")}
             tone={showMismatch ? "error" : "neutral"}
+            appearance={appearance}
           />
         </ul>
       ) : null}

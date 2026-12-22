@@ -17,7 +17,8 @@ This repo runs a newer Next.js than most training data. Read the relevant guide 
 | Header, right | Language switcher (on dashboard pages), then the profile dropdown |
 | Dropdown trigger | The user's own name and profile picture (initials if no picture) |
 | Dropdown items | **Virksomhedsoplysninger** (`/virksomhed`), **Mine indstillinger** (`/konto`), separator, **Log ud** |
-| Auth pages (`/login`, `/logget-ud`, `/auth/*`, `/tilmelding*`) | Censio logo only. No nav, no dropdown, no language switcher, no login link |
+| Auth pages (`/login`, `/logget-ud`, `/auth/*`) | Full-screen dark design with no header: "Cenhub CRM", the form card, and a small Censio credit (`components/auth/GuestAuthPageFrame.tsx`) |
+| Signup (`/tilmelding*`) | Censio logo only. No nav, no dropdown, no language switcher, no login link |
 
 Nothing else is reachable for a client. Any other URL redirects (see section 4).
 
@@ -117,7 +118,8 @@ Admins viewing a client dashboard (the `crm_active_org_slug` cookie, `ACTIVE_ORG
 
 | State | Left | Center | Right |
 |---|---|---|---|
-| Guest path | Censio logo only (links to `/login`) | none | nothing |
+| Auth path (`isLoginScreenPath`) | no header | no header | no header |
+| Signup (`/tilmelding*`) | Censio logo only (links to `/tilmelding`) | none | nothing |
 | Session loading | Censio logo | none | round avatar skeleton |
 | Client signed in | Censio logo × client logo (only if `organization.logoUrl`) | Dashboard, Leads, Kunder | language switcher on dashboard pages, then `ClientProfileMenu` |
 | Censio admin | unchanged | unchanged | `AdminProfileMenu` (today's admin branch) |
@@ -228,7 +230,7 @@ sequenceDiagram
 
 What must hold:
 
-- On `/auth/callback`, `/auth/setup-password`, `/auth/invite`, `/login`, and `/logget-ud` the header shows the Censio logo only: no dropdown, no nav, no language switcher.
+- On `/auth/callback`, `/auth/setup-password`, `/auth/invite`, `/login`, and `/logget-ud` there is no header: no logo, no dropdown, no nav, no language switcher.
 - While the password is not set, typing `/`, `/leads`, or `/konto` sends the user back to `/auth/setup-password` (middleware rule 2).
 - After setting the password, `SetupPasswordForm` signs out and opens `/login?message=account_ready` (already the case).
 - After login, a client lands on `/` and an admin on `/klienter` (already the case in `LoginForm.tsx`).
@@ -255,8 +257,8 @@ After each step run `npm run test -- --run` and `npm run build`.
 
 Run this on `http://localhost:3000` with a real client account (`client_admin`) and a second one (`client_user`) in the same organization.
 
-- [ ] New invite: open the email link. The setup page shows the Censio logo only. Go to `/` by hand: you are sent back to setup. Set the password, log in, land on `/`.
-- [ ] `/login` while signed out: Censio logo only, no "Log ind" link in the header.
+- [ ] New invite: open the email link. The setup page shows "Cenhub CRM" and no header. Go to `/` by hand: you are sent back to setup. Set the password, log in, land on `/`.
+- [ ] `/login` while signed out: "Cenhub CRM" and the form card, no header.
 - [ ] Client admin dropdown: exactly Virksomhedsoplysninger, Mine indstillinger, Log ud. The trigger shows your real name and your uploaded picture, or your initials.
 - [ ] Dashboard: "Velkommen, {real company name}". No Hvidbjerg badge.
 - [ ] Upload a logo on `/virksomhed`: the header logo changes without a page refresh. Remove it: the client logo and the × disappear.

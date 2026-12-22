@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation"
 import { FormEvent, useCallback, useEffect, useState } from "react"
 
+import { authCardClass, authPrimaryButtonClass } from "@/components/auth/auth-styles"
 import {
   getMatchingPasswordState,
   MatchingPasswordFields,
@@ -15,8 +16,7 @@ import {
   createClient,
   isBrowserSupabaseConfigured,
 } from "@/lib/supabase/client"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { cn } from "cn"
 
 export function SetupPasswordForm() {
   const router = useRouter()
@@ -95,45 +95,31 @@ export function SetupPasswordForm() {
   }
 
   if (loading) {
-    return (
-      <div className="mx-auto flex w-full max-w-xl justify-center py-10 sm:py-14">
-        <div className="h-56 w-full animate-pulse rounded-2xl bg-muted/70" />
-      </div>
-    )
+    return <div className={cn(authCardClass, "h-72 animate-pulse")} aria-hidden="true" />
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-xl justify-center py-10 sm:py-14">
-      <Card className="dashboard-card w-full">
-        <CardHeader className="pb-4">
-          <CardTitle className="text-xl font-medium sm:text-2xl">
-            {t("setupPasswordTitle")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form className="grid gap-5" onSubmit={handleSubmit}>
-            {error ? (
-              <FormNotice message={error} tone="error" onDismiss={dismissError} />
-            ) : null}
+    <form className={cn(authCardClass, "grid gap-5")} onSubmit={handleSubmit}>
+      {error ? (
+        <FormNotice appearance="dark" message={error} tone="error" onDismiss={dismissError} />
+      ) : null}
 
-            <MatchingPasswordFields
-              password={password}
-              confirmPassword={confirmPassword}
-              onPasswordChange={setPassword}
-              onConfirmPasswordChange={setConfirmPassword}
-              disabled={submitting}
-            />
+      <MatchingPasswordFields
+        password={password}
+        confirmPassword={confirmPassword}
+        onPasswordChange={setPassword}
+        onConfirmPasswordChange={setConfirmPassword}
+        disabled={submitting}
+        appearance="dark"
+      />
 
-            <Button
-              type="submit"
-              className="h-11 w-full rounded-[5px] sm:w-auto sm:min-w-48"
-              disabled={submitting || !isValid}
-            >
-              {submitting ? t("setupPasswordSubmitting") : t("setupPasswordSubmit")}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+      <button
+        type="submit"
+        className={authPrimaryButtonClass}
+        disabled={submitting || !isValid}
+      >
+        {submitting ? t("setupPasswordSubmitting") : t("setupPasswordSubmit")}
+      </button>
+    </form>
   )
 }

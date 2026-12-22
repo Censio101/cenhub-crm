@@ -3,11 +3,15 @@
 import { useSearchParams } from "next/navigation"
 import { useCallback, useState } from "react"
 
+import {
+  authCardClass,
+  authFieldClass,
+  authPrimaryButtonClass,
+} from "@/components/auth/auth-styles"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
-import { useAutoDismiss } from "@/hooks/useAutoDismiss"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { FormNotice } from "@/components/ui/form-notice"
 import { useSyncedState } from "@/lib/react/use-keyed-state"
+import { cn } from "cn"
 
 export function InviteAcceptForm() {
   const { t } = useLanguage()
@@ -21,9 +25,6 @@ export function InviteAcceptForm() {
 
   const dismissError = useCallback(() => setError(null), [])
   const dismissNotice = useCallback(() => setNotice(null), [])
-
-  useAutoDismiss(error, dismissError, 8000)
-  useAutoDismiss(notice, dismissNotice)
 
   async function handleAccept() {
     const nextEmail = email.trim().toLowerCase()
@@ -81,53 +82,49 @@ export function InviteAcceptForm() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-lg justify-center py-10 sm:py-14">
-      <Card className="dashboard-card w-full">
-        <CardHeader className="pb-4">
-          <CardTitle className="text-xl font-medium sm:text-2xl">
-            {t("inviteAcceptTitle")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-5">
-          <label className="grid gap-2 text-sm">
-            <span className="font-medium text-muted-foreground">{t("email")}</span>
-            <input
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="h-11 w-full rounded-[15px] border border-border bg-white px-3 text-sm outline-none placeholder:text-muted-foreground/70 focus:ring-1 focus:ring-ring"
-            />
-          </label>
+    <div className={authCardClass}>
+      <label className="grid gap-1.5">
+        <span className="text-sm text-white/75">{t("email")}</span>
+        <input
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          className={authFieldClass}
+        />
+      </label>
 
-          {error ? (
-            <p
-              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-              role="alert"
-            >
-              {error}
-            </p>
-          ) : null}
-          {notice ? (
-            <p
-              className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-              role="status"
-            >
-              {notice}
-            </p>
-          ) : null}
+      {error ? (
+        <div className="mt-4">
+          <FormNotice
+            appearance="dark"
+            message={error}
+            tone="error"
+            autoDismissMs={8000}
+            onDismiss={dismissError}
+          />
+        </div>
+      ) : null}
+      {notice ? (
+        <div className="mt-4">
+          <FormNotice
+            appearance="dark"
+            message={notice}
+            tone="success"
+            autoDismissMs={5000}
+            onDismiss={dismissNotice}
+          />
+        </div>
+      ) : null}
 
-          <Button
-            type="button"
-            className="h-11 w-full rounded-[5px] sm:w-auto sm:min-w-48"
-            disabled={submitting}
-            onClick={() => void handleAccept()}
-          >
-            {submitting ? t("inviteAcceptSubmitting") : t("inviteAcceptButton")}
-          </Button>
-        </CardContent>
-      </Card>
+      <button
+        type="button"
+        className={cn(authPrimaryButtonClass, "mt-5")}
+        disabled={submitting}
+        onClick={() => void handleAccept()}
+      >
+        {submitting ? t("inviteAcceptSubmitting") : t("inviteAcceptButton")}
+      </button>
     </div>
   )
-
 }

@@ -4,9 +4,9 @@ export function isLoggedOutPath(pathname: string) {
   return LOGGED_OUT_PATHS.has(pathname)
 }
 
-/** Full-screen sign-in and signed-out screens. No app header. */
+/** Full-screen dark screens: sign-in, signed-out, and /auth/*. No app header. */
 export function isLoginScreenPath(pathname: string) {
-  return pathname === "/login" || pathname === "/logget-ud"
+  return isLoggedOutPath(pathname) || isAuthPath(pathname)
 }
 
 export function isAuthPath(pathname: string) {
