@@ -934,7 +934,7 @@ export const en: Messages = {
     "Your Censio CRM login\nEmail: {email}\nPassword: {password}\nSign in here: {url}",
 
   loginTitle: "Login",
-  loginHeading: "Censio",
+  loginHeading: "Cenhub CRM",
   loginDescription: "Sign in to continue",
   loginEmailPlaceholder: "contact@company.com",
   loginSubmit: "Sign in",
