@@ -36,7 +36,7 @@ export function GuestAuthPageFrame({
         aria-hidden="true"
         className="pointer-events-none absolute right-[-10%] bottom-[-20%] size-[28rem] rounded-full bg-black/40 blur-3xl"
       />
-      <div className="relative z-10 my-auto w-full max-w-[24rem] min-w-0">
+      <div className="relative z-10 my-auto w-full max-w-[28rem] min-w-0">
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-[2rem]">
             {t("loginHeading")}
