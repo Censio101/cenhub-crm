@@ -38,18 +38,18 @@ export function GuestAuthPageFrame({
       />
       <div className="relative z-10 w-full max-w-[24rem] min-w-0">
         <div className="mb-8 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[1.65rem]">
-            {t("loginHeading")}
-          </h1>
           <Image
             src="/censio-logo-white.png"
             alt="Censio"
             width={1024}
             height={251}
-            className="mx-auto mt-3 h-8 w-auto opacity-95"
+            className="mx-auto h-8 w-auto opacity-95"
             priority
           />
-          <p className="mt-5 text-sm text-white/70">{subtitle ?? t("loginDescription")}</p>
+          <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-[1.65rem]">
+            {t("loginHeading")}
+          </h1>
+          <p className="mt-2 text-sm text-white/70">{subtitle ?? t("loginDescription")}</p>
         </div>
         {children}
       </div>
