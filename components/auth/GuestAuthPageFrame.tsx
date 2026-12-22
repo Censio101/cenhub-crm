@@ -1,7 +1,5 @@
 "use client"
 
-import Image from "next/image"
-
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { cn } from "cn"
 
@@ -38,15 +36,7 @@ export function GuestAuthPageFrame({
       />
       <div className="relative z-10 w-full max-w-[24rem] min-w-0">
         <div className="mb-8 text-center">
-          <Image
-            src="/censio-logo-white.png"
-            alt="Censio"
-            width={1024}
-            height={251}
-            className="mx-auto h-8 w-auto opacity-95"
-            priority
-          />
-          <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-[1.65rem]">
+          <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-[2rem]">
             {t("loginHeading")}
           </h1>
           <p className="mt-2 text-sm text-white/70">{subtitle ?? t("loginDescription")}</p>
