@@ -934,9 +934,8 @@ export const en: Messages = {
     "Your Censio CRM login\nEmail: {email}\nPassword: {password}\nSign in here: {url}",
 
   loginTitle: "Login",
-  loginHeading: "Sign in to Censio",
-  loginDescription:
-    "Access is for invited users only. Use the email and password you received from Censio.",
+  loginHeading: "Censio",
+  loginDescription: "Sign in to continue",
   loginEmailPlaceholder: "contact@company.com",
   loginSubmit: "Sign in",
   loginSubmitting: "Signing in…",

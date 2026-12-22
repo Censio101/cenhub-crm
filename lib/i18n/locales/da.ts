@@ -938,9 +938,8 @@ const daMessages = {
     "Dit login til Censio CRM\nE-mail: {email}\nAdgangskode: {password}\nLog ind her: {url}",
 
   loginTitle: "Login",
-  loginHeading: "Log ind på Censio",
-  loginDescription:
-    "Adgang er kun for inviterede brugere. Brug den e-mail og adgangskode, du har modtaget fra Censio.",
+  loginHeading: "Censio",
+  loginDescription: "Log ind for at fortsætte",
   loginEmailPlaceholder: "kontakt@virksomhed.dk",
   loginSubmit: "Log ind",
   loginSubmitting: "Logger ind…",

@@ -5,7 +5,11 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 
 import { AppTopbarShell } from "@/components/layout/AppTopbarShell"
-import { isGuestShellPath, isPublicSignupPath } from "@/lib/layout/app-paths"
+import {
+  isGuestShellPath,
+  isLoginScreenPath,
+  isPublicSignupPath,
+} from "@/lib/layout/app-paths"
 
 /** Original file is 1024×251. Width follows that ratio so the header cannot squash it. */
 const censioLogoClass =
@@ -42,6 +46,9 @@ function GuestAppTopbar() {
 
 export function AppTopbar() {
   const pathname = usePathname()
+  if (isLoginScreenPath(pathname)) {
+    return null
+  }
   if (isGuestShellPath(pathname)) {
     return <GuestAppTopbar />
   }

@@ -13,6 +13,7 @@ import {
   isAdminPath,
   isClientDashboardPath,
   isGuestShellPath,
+  isLoginScreenPath,
   isPublicSignupPath,
 } from "@/lib/layout/app-paths"
 import { ClientNavigationProvider } from "@/components/client/ClientNavigationProvider"
@@ -23,6 +24,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const { organization, role, loading: orgLoading, needsClientSelection } =
     useActiveOrganization()
   const guestShell = isGuestShellPath(pathname)
+  const loginScreen = isLoginScreenPath(pathname)
   const publicSignupPage = isPublicSignupPath(pathname)
   const isAdminRoute = !guestShell && isAdminPath(pathname)
   const onClientDashboard = isClientDashboardPath(pathname) && !guestShell && !isAdminRoute
@@ -45,9 +47,11 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
       className={cn(
         "flex min-h-dvh min-w-0 flex-col overflow-x-clip",
         guestShell
-          ? publicSignupPage
-            ? "bg-[#faf8f6]"
-            : "bg-background"
+          ? loginScreen
+            ? "bg-[#121110]"
+            : publicSignupPage
+              ? "bg-[#faf8f6]"
+              : "bg-background"
           : isAdminRoute
             ? "bg-background"
             : "dashboard-page"
@@ -63,7 +67,9 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         className={cn(
           "flex min-w-0 flex-1 flex-col",
           publicSignupPage && "bg-[#faf8f6]",
-          isAdminRoute ? "min-h-0 p-0" : "px-4 py-8 sm:px-6 lg:px-8 xl:px-10"
+          loginScreen || isAdminRoute
+            ? "min-h-0 p-0"
+            : "px-4 py-8 sm:px-6 lg:px-8 xl:px-10"
         )}
       >
         <ClientNavigationProvider>{children}</ClientNavigationProvider>

@@ -14,19 +14,14 @@ import {
   isBrowserSupabaseConfigured,
 } from "@/lib/supabase/client"
 import { FormNotice } from "@/components/ui/form-notice"
-import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import { safeNextPath } from "@/lib/auth/safe-next-path"
 import { cn } from "cn"
 
 const fieldClass =
-  "h-10 w-full rounded-[15px] border border-border bg-white px-3 text-sm outline-none placeholder:text-muted-foreground/70 focus:ring-1 focus:ring-ring"
+  "h-11 w-full min-w-0 rounded-xl border border-white/15 bg-black/25 px-3 text-base text-white outline-none placeholder:text-white/35 focus:border-[#E4660C]/80 focus:ring-1 focus:ring-[#E4660C]/50"
+
+const formCardClass =
+  "rounded-[22px] border border-white/10 bg-[#1a1614]/85 px-4 py-7 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur-md sm:px-6"
 
 function safeLoginNextPath(raw: string | null): string {
   return safeNextPath(raw, "/")
@@ -209,142 +204,128 @@ export function LoginForm() {
 
   if (!isBrowserSupabaseConfigured()) {
     return (
-        <Card className="dashboard-card w-full">
-          <CardHeader>
-            <p className="text-xs font-medium tracking-[0.16em] text-primary uppercase">
-              {t("loginTitle")}
-            </p>
-            <CardTitle className="mt-1 text-lg">{t("loginSupabaseMissingTitle")}</CardTitle>
-            <CardDescription>{t("loginSupabaseMissingDescription")}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button render={<Link href="/" />} className="h-10">
-              {t("loginGoToDashboard")}
-            </Button>
-          </CardContent>
-        </Card>
+      <div className={formCardClass}>
+        <p className="text-sm text-white/75">{t("loginSupabaseMissingTitle")}</p>
+        <p className="mt-2 text-sm text-white/60">{t("loginSupabaseMissingDescription")}</p>
+        <Link
+          href="/"
+          className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#E4660C] text-sm font-medium text-white hover:bg-[#f07820]"
+        >
+          {t("loginGoToDashboard")}
+        </Link>
+      </div>
     )
   }
 
   return (
-      <Card className="dashboard-card w-full motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
-        <CardHeader className="pb-4">
-          <CardTitle className="text-xl font-medium sm:text-2xl">{t("loginHeading")}</CardTitle>
-          <CardDescription>{t("loginDescription")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="grid gap-5"
-            method="post"
-            action="/login"
-            onSubmit={handlePasswordLogin}
+    <form
+      className={formCardClass}
+      method="post"
+      action="/login"
+      onSubmit={handlePasswordLogin}
+    >
+      <label htmlFor="login-email" className="grid gap-1.5">
+        <span className="text-sm text-white/75">{t("email")}</span>
+        <input
+          id="login-email"
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="username email"
+          spellCheck={false}
+          required
+          value={email}
+          onChange={(event) => {
+            setEmail(event.target.value)
+            setError(null)
+          }}
+          className={fieldClass}
+          placeholder={t("loginEmailPlaceholder")}
+          disabled={loginBusy || loading}
+        />
+      </label>
+      <label htmlFor="login-password" className="mt-4 grid gap-1.5">
+        <span className="text-sm text-white/75">{t("password")}</span>
+        <span className="relative block">
+          <input
+            id="login-password"
+            name="password"
+            type={passwordVisible ? "text" : "password"}
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value)
+              setError(null)
+            }}
+            className={cn(fieldClass, "pr-11")}
+            disabled={loginBusy || loading}
+          />
+          <button
+            type="button"
+            className="absolute top-1/2 right-2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-white/60 hover:text-white disabled:pointer-events-none disabled:opacity-50"
+            disabled={loginBusy || loading}
+            aria-label={passwordVisible ? t("portalPasswordHide") : t("portalPasswordShow")}
+            aria-pressed={passwordVisible}
+            onClick={() => setPasswordVisible((current) => !current)}
           >
-            <label
-              htmlFor="login-email"
-              className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-500 motion-safe:delay-75 grid gap-2 text-sm"
-            >
-              <span className="font-medium text-muted-foreground">{t("email")}</span>
-              <input
-                id="login-email"
-                name="email"
-                type="email"
-                inputMode="email"
-                autoComplete="username email"
-                spellCheck={false}
-                required
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value)
-                  setError(null)
-                }}
-                className={fieldClass}
-                placeholder={t("loginEmailPlaceholder")}
-                disabled={loginBusy || loading}
-              />
-            </label>
-            <label
-              htmlFor="login-password"
-              className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-500 motion-safe:delay-150 grid gap-2 text-sm"
-            >
-              <span className="font-medium text-muted-foreground">{t("password")}</span>
-              <div className="relative">
-                <input
-                  id="login-password"
-                  name="password"
-                  type={passwordVisible ? "text" : "password"}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(event) => {
-                    setPassword(event.target.value)
-                    setError(null)
-                  }}
-                  className={cn(fieldClass, "pr-10")}
-                  disabled={loginBusy || loading}
-                />
-                <button
-                  type="button"
-                  className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
-                  disabled={loginBusy || loading}
-                  aria-label={passwordVisible ? t("portalPasswordHide") : t("portalPasswordShow")}
-                  aria-pressed={passwordVisible}
-                  onClick={() => setPasswordVisible((current) => !current)}
-                >
-                  {passwordVisible ? (
-                    <EyeOffIcon className="size-4" aria-hidden="true" />
-                  ) : (
-                    <EyeIcon className="size-4" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-            </label>
+            {passwordVisible ? (
+              <EyeOffIcon className="size-4" aria-hidden="true" />
+            ) : (
+              <EyeIcon className="size-4" aria-hidden="true" />
+            )}
+          </button>
+        </span>
+      </label>
 
-            {error && !loginBusy ? (
-              <FormNotice message={error} tone="error" onDismiss={dismissError} />
-            ) : null}
-            {message ? (
-              <FormNotice message={message} tone="success" onDismiss={dismissMessage} />
-            ) : null}
+      {error && !loginBusy ? (
+        <div className="mt-4">
+          <FormNotice message={error} tone="error" onDismiss={dismissError} />
+        </div>
+      ) : null}
+      {message ? (
+        <div className="mt-4">
+          <FormNotice message={message} tone="success" onDismiss={dismissMessage} />
+        </div>
+      ) : null}
 
-            <Button
-              type="submit"
-              className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-500 motion-safe:delay-200 h-11 rounded-[5px]"
-              disabled={loginBusy || loading}
-              aria-busy={loginBusy}
-            >
-              {loginBusy ? (
-                <>
-                  <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-                  {loginProgressMessage ?? t("loginSubmitting")}
-                </>
-              ) : (
-                t("loginSubmit")
-              )}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10"
-              disabled={loginBusy || loading}
-              onClick={() => {
-                void handleMagicLink()
-              }}
-            >
-              {t("loginSendMagicLink")}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-10 text-muted-foreground"
-              disabled={loginBusy || loading}
-              onClick={() => {
-                void handleForgotPassword()
-              }}
-            >
-              {t("loginForgotPassword")}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+      <button
+        type="submit"
+        className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#E4660C] text-sm font-medium text-white hover:bg-[#f07820] disabled:opacity-60"
+        disabled={loginBusy || loading}
+        aria-busy={loginBusy}
+      >
+        {loginBusy ? (
+          <>
+            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+            {loginProgressMessage ?? t("loginSubmitting")}
+          </>
+        ) : (
+          t("loginSubmit")
+        )}
+      </button>
+      <button
+        type="button"
+        className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl border border-white/15 bg-transparent text-sm text-white/80 hover:bg-white/5 hover:text-white disabled:opacity-60"
+        disabled={loginBusy || loading}
+        onClick={() => {
+          void handleMagicLink()
+        }}
+      >
+        {t("loginSendMagicLink")}
+      </button>
+      <p className="mt-4 text-center">
+        <button
+          type="button"
+          className="text-sm text-white/65 underline-offset-4 hover:text-white hover:underline disabled:opacity-60"
+          disabled={loginBusy || loading}
+          onClick={() => {
+            void handleForgotPassword()
+          }}
+        >
+          {t("loginForgotPassword")}
+        </button>
+      </p>
+    </form>
   )
 }
