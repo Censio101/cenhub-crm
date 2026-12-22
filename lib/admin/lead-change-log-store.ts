@@ -19,6 +19,8 @@ type EventRecord = {
   source: LeadAuditSource
   lead_id: string | null
   lead_name: string | null
+  lead_email: string | null
+  lead_phone: string | null
   actor_user_id: string | null
   actor_name: string | null
   actor_email: string | null
@@ -28,7 +30,7 @@ type EventRecord = {
 }
 
 const SELECT =
-  "id, action, source, lead_id, lead_name, actor_user_id, actor_name, actor_email, actor_role, changes, created_at"
+  "id, action, source, lead_id, lead_name, lead_email, lead_phone, actor_user_id, actor_name, actor_email, actor_role, changes, created_at"
 
 export async function listLeadChanges(
   admin: SupabaseClient,
@@ -52,7 +54,7 @@ export async function listLeadChanges(
   if (query.q) {
     const pattern = leadChangeSearchPattern(query.q)
     request = request.or(
-      `lead_name.ilike.${pattern},actor_name.ilike.${pattern},actor_email.ilike.${pattern}`
+      `lead_name.ilike.${pattern},lead_email.ilike.${pattern},lead_phone.ilike.${pattern},actor_name.ilike.${pattern},actor_email.ilike.${pattern}`
     )
   }
   // Edits saved before change details existed say nothing useful. Hidden unless asked for.
@@ -73,6 +75,8 @@ export async function listLeadChanges(
     source: row.source,
     leadId: row.lead_id,
     leadName: row.lead_name,
+    leadEmail: row.lead_email,
+    leadPhone: row.lead_phone,
     actorUserId: row.actor_user_id,
     actorName: row.actor_name,
     actorEmail: row.actor_email,

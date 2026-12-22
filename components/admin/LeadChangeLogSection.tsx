@@ -489,7 +489,9 @@ export function LeadChangeLogSection({ clientSlug }: { clientSlug: string }) {
                       <td className="px-4 py-3">
                         <PersonCell row={row} onFilter={() => filterByPerson(row)} />
                       </td>
-                      <td className="px-4 py-3">{row.leadName?.trim() || t("leadLogUnnamedLead")}</td>
+                      <td className="px-4 py-3">
+                        <LeadCell row={row} />
+                      </td>
                       <td className="px-4 py-3">
                         <ActionPill action={row.action} />
                       </td>
@@ -527,6 +529,20 @@ export function LeadChangeLogSection({ clientSlug }: { clientSlug: string }) {
         </div>
       </div>
     </section>
+  )
+}
+
+/** Name, email and phone as they were at the time, so a deleted lead can still be identified. */
+function LeadCell({ row }: { row: LeadChangeLogRow }) {
+  const { t } = useLanguage()
+  const email = row.leadEmail?.trim()
+  const phone = row.leadPhone?.trim()
+  return (
+    <div>
+      <div className="font-medium">{row.leadName?.trim() || t("leadLogUnnamedLead")}</div>
+      {email ? <div className="text-muted-foreground">{email}</div> : null}
+      {phone ? <div className="text-muted-foreground">{phone}</div> : null}
+    </div>
   )
 }
 
@@ -657,7 +673,9 @@ function ChangeCard({
       <div className="mt-2">
         <PersonCell row={row} onFilter={onFilterPerson} />
       </div>
-      <p className="mt-2 text-sm">{row.leadName?.trim() || t("leadLogUnnamedLead")}</p>
+      <div className="mt-2 text-sm">
+        <LeadCell row={row} />
+      </div>
       <div className="mt-2">
         <ActionPill action={row.action} />
       </div>

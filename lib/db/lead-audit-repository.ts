@@ -45,6 +45,9 @@ export function leadAuditActor(
 
 type LeadAuditDetails = {
   leadName?: string | null
+  /** Email and phone at the time, so a deleted lead can still be identified. */
+  leadEmail?: string | null
+  leadPhone?: string | null
   /** Field changes for an edit. Null when the caller has no details (for example a delete). */
   changes?: LeadFieldChange[] | null
 }
@@ -75,6 +78,8 @@ export async function recordLeadAuditEvent(
       source: context.source ?? "api",
       metadata: context.metadata ?? {},
       lead_name: details.leadName?.trim() || null,
+      lead_email: details.leadEmail?.trim() || null,
+      lead_phone: details.leadPhone?.trim() || null,
       changes: details.changes ?? null,
     })
     if (error) console.error("recordLeadAuditEvent failed:", error.message)

@@ -236,7 +236,7 @@ export const en: Messages = {
   clientLogSignInsTitle: "Sign-ins and sign-outs",
   leadLogTitle: "Lead changes",
   leadLogDescription: "Every change to a lead: who, when, and what it changed from and to.",
-  leadLogSearchPlaceholder: "Search lead or person",
+  leadLogSearchPlaceholder: "Search lead, email, phone or person",
   leadLogPerson: "Person",
   leadLogAllPeople: "All people",
   leadLogNoPerson: "No person (webhook, Meta, import)",

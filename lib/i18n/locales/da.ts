@@ -235,7 +235,7 @@ const daMessages = {
   clientLogSignInsTitle: "Log ind og log ud",
   leadLogTitle: "Leadændringer",
   leadLogDescription: "Hver ændring på et lead: hvem, hvornår og hvad der blev ændret fra og til.",
-  leadLogSearchPlaceholder: "Søg lead eller person",
+  leadLogSearchPlaceholder: "Søg lead, e-mail, telefon eller person",
   leadLogPerson: "Person",
   leadLogAllPeople: "Alle personer",
   leadLogNoPerson: "Uden person (webhook, Meta, import)",

@@ -18,6 +18,7 @@ import {
 import { graphFetch } from "@/lib/meta/token"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { recordLeadAuditEvent } from "@/lib/db/lead-audit-repository"
+import { leadAuditSnapshot } from "@/lib/db/leads-repository"
 
 const LEAD_FIELDS = "id,created_time,field_data,ad_id,form_id"
 const RETRY_DELAYS_MS = [0, 1000, 2000, 4000]
@@ -117,7 +118,7 @@ export async function ingestMetaLead(
     inserted.id,
     "created",
     { source: "meta" },
-    { leadName: inserted.full_name }
+    leadAuditSnapshot(inserted)
   )
 
   return { created: true, leadId: inserted.id }

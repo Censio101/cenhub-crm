@@ -78,6 +78,8 @@ export type LeadChangeLogRow = {
   source: LeadAuditSource
   leadId: string | null
   leadName: string | null
+  leadEmail: string | null
+  leadPhone: string | null
   actorUserId: string | null
   actorName: string | null
   actorEmail: string | null

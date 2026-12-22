@@ -5,6 +5,7 @@ import { leadToInsertRow } from "@/lib/db/lead-mapper"
 import type { LeadRow } from "@/lib/db/types"
 import type { Lead } from "@/lib/leads"
 import { recordLeadAuditEvent, type LeadAuditContext } from "@/lib/db/lead-audit-repository"
+import { leadAuditSnapshot } from "@/lib/db/leads-repository"
 
 export type LeadImportStatus = "running" | "done" | "undone"
 
@@ -167,7 +168,7 @@ export async function undoLeadImport(
 ): Promise<number> {
   const { data: doomed, error: readError } = await supabase
     .from("leads")
-    .select("id, full_name")
+    .select("id, full_name, email, phone")
     .eq("organization_id", organizationId)
     .eq("import_id", importId)
   if (readError) throw readError
@@ -181,7 +182,7 @@ export async function undoLeadImport(
   if (error) throw error
 
   const removedIds = new Set(((data ?? []) as { id: string }[]).map((lead) => lead.id))
-  for (const lead of (doomed ?? []) as { id: string; full_name: string | null }[]) {
+  for (const lead of (doomed ?? []) as { id: string; full_name: string | null; email: string | null; phone: string | null }[]) {
     if (!removedIds.has(lead.id)) continue
     await recordLeadAuditEvent(
       supabase,
@@ -189,7 +190,7 @@ export async function undoLeadImport(
       lead.id,
       "hard_deleted",
       { ...undoActor, source: "import", metadata: { importId } },
-      { leadName: lead.full_name }
+      leadAuditSnapshot(lead)
     )
   }
 
@@ -246,7 +247,7 @@ async function recordImportedLeadsCreated(
       row.id,
       "created",
       { source: "import", metadata: importId ? { importId } : {} },
-      { leadName: row.full_name }
+      leadAuditSnapshot(row)
     )
   }
 }

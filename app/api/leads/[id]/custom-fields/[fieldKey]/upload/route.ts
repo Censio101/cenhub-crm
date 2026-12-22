@@ -16,6 +16,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { leadAuditActor, recordLeadAuditEvent } from "@/lib/db/lead-audit-repository"
 import { diffLeadRows } from "@/lib/leads/lead-change-diff"
+import { leadAuditSnapshot } from "@/lib/db/leads-repository"
 
 const MAX_BYTES = 5 * 1024 * 1024
 
@@ -96,7 +97,7 @@ export async function POST(request: Request, context: Ctx) {
         leadId,
         "updated",
         leadAuditActor(ctx),
-        { leadName: (updated as LeadRow).full_name, changes }
+        { ...leadAuditSnapshot(updated as LeadRow), changes }
       )
     }
 

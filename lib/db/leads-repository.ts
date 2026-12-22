@@ -20,30 +20,41 @@ import { queueLeadStageEventsAfterResponse } from "@/lib/meta/capi-outbox"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { isSupabaseConfigured } from "@/lib/supabase/config"
 
-/** Lead names for history rows, read before the rows disappear. Best-effort. */
-async function leadNamesForAudit(
+/** The lead's name, email and phone for a history row, read before the row disappears. Best-effort. */
+export type LeadAuditSnapshot = {
+  leadName: string | null
+  leadEmail: string | null
+  leadPhone: string | null
+}
+
+export function leadAuditSnapshot(
+  lead: { full_name?: string | null; email?: string | null; phone?: string | null } | null | undefined
+): LeadAuditSnapshot {
+  return {
+    leadName: lead?.full_name ?? null,
+    leadEmail: lead?.email ?? null,
+    leadPhone: lead?.phone ?? null,
+  }
+}
+
+async function leadSnapshotsForAudit(
   organizationId: string,
   leadIds: readonly string[]
-): Promise<Map<string, string>> {
+): Promise<Map<string, LeadAuditSnapshot>> {
   try {
     const { data } = await createAdminClient()
       .from("leads")
-      .select("id, full_name")
+      .select("id, full_name, email, phone")
       .eq("organization_id", organizationId)
       .in("id", [...leadIds])
     return new Map(
-      ((data ?? []) as { id: string; full_name: string | null }[]).map((lead) => [
-        lead.id,
-        lead.full_name ?? "",
-      ])
+      ((data ?? []) as { id: string; full_name: string | null; email: string | null; phone: string | null }[]).map(
+        (lead) => [lead.id, leadAuditSnapshot(lead)]
+      )
     )
   } catch {
     return new Map()
   }
-}
-
-async function leadNameForAudit(organizationId: string, leadId: string): Promise<string | null> {
-  return (await leadNamesForAudit(organizationId, [leadId])).get(leadId) ?? null
 }
 
 export async function getLeadById(
@@ -112,7 +123,7 @@ export async function createLead(
     inserted.id,
     "created",
     { ...audit, source: audit?.source ?? "api" },
-    { leadName: inserted.full_name }
+    leadAuditSnapshot(inserted)
   )
   return leadRowToLead(inserted)
 }
@@ -178,7 +189,7 @@ export async function updateLeadById(
       leadId,
       "updated",
       { ...audit, source: audit.source ?? "api" },
-      { leadName: updatedRow.full_name, changes }
+      { ...leadAuditSnapshot(updatedRow), changes }
     )
   }
 
@@ -191,7 +202,7 @@ export async function deleteLeadById(
   leadId: string,
   audit: LeadAuditContext = {}
 ): Promise<void> {
-  const leadName = await leadNameForAudit(organizationId, leadId)
+  const snapshot = (await leadSnapshotsForAudit(organizationId, [leadId])).get(leadId)
   const { error: rpcError } = await supabase.rpc("soft_delete_lead", { p_lead_id: leadId })
   if (rpcError) {
     const msg = rpcError.message ?? "Failed to delete lead"
@@ -222,7 +233,7 @@ export async function deleteLeadById(
     leadId,
     "soft_deleted",
     { ...audit, source: audit.source ?? "api" },
-    { leadName }
+    snapshot ?? {}
   )
 }
 
@@ -235,7 +246,7 @@ export async function hardDeleteLeadsByIds(
 ): Promise<number> {
   if (leadIds.length === 0) return 0
 
-  const names = await leadNamesForAudit(organizationId, leadIds)
+  const snapshots = await leadSnapshotsForAudit(organizationId, leadIds)
   for (const leadId of leadIds) {
     await recordLeadAuditEvent(
       supabase,
@@ -243,7 +254,7 @@ export async function hardDeleteLeadsByIds(
       leadId,
       "hard_deleted",
       { ...audit, source: audit.source ?? "api" },
-      { leadName: names.get(leadId) ?? null }
+      snapshots.get(leadId) ?? {}
     )
   }
 
@@ -299,7 +310,7 @@ export async function restoreLeadById(
     leadId,
     "restored",
     { ...audit, source: audit.source ?? "api" },
-    { leadName: row.full_name }
+    leadAuditSnapshot(row)
   )
   return leadRowToLead(row)
 }
