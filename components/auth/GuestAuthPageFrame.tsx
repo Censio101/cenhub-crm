@@ -41,7 +41,6 @@ export function GuestAuthPageFrame({
           <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[1.65rem]">
             {t("loginHeading")}
           </h1>
-          <p className="mt-2 text-sm text-white/65">{t("loginBy")}</p>
           <Image
             src="/censio-logo-white.png"
             alt="Censio"
