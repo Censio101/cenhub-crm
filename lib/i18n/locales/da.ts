@@ -939,6 +939,7 @@ const daMessages = {
 
   loginTitle: "Login",
   loginHeading: "Cenhub CRM",
+  loginBy: "by",
   loginDescription: "Log ind for at fortsætte",
   loginEmailPlaceholder: "kontakt@virksomhed.dk",
   loginSubmit: "Log ind",
