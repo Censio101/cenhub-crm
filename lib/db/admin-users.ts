@@ -2,7 +2,6 @@ import type { SupabaseClient, User } from "@supabase/supabase-js"
 
 import { credentialsIssuedMetadata } from "@/lib/auth/access-reminders"
 import { isPortalPasswordValid, PORTAL_PASSWORD_MIN_LENGTH } from "@/lib/auth/portal-access"
-import { anonymizeAccessEventsForUser } from "@/lib/admin/access-log"
 import { sendUserInviteEmail } from "@/lib/email/send-user-invite"
 import type { ProfileRow, UserRole } from "@/lib/db/types"
 
@@ -125,8 +124,7 @@ export async function removeCensioAdmin(
     throw new Error("Admin not found")
   }
 
-  await anonymizeAccessEventsForUser(admin, userId)
-
+  // Their sign-ins and lead changes stay in the logs, with name and email.
   const { error: authError } = await admin.auth.admin.deleteUser(userId)
   if (authError && !/not found|invalid/i.test(authError.message)) {
     throw authError
@@ -182,8 +180,7 @@ export async function removeOrganizationUser(
     throw new Error("Cannot remove a Censio admin from a client workspace")
   }
 
-  await anonymizeAccessEventsForUser(admin, userId)
-
+  // Their sign-ins and lead changes stay in the logs, with name and email.
   const { error: authError } = await admin.auth.admin.deleteUser(userId)
   if (authError && !/not found|invalid/i.test(authError.message)) {
     throw authError

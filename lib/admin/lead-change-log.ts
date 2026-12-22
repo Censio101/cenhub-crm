@@ -1,8 +1,4 @@
-import {
-  accessWindow,
-  escapeIlike,
-  type AccessRange,
-} from "@/lib/admin/access-log"
+import { accessWindow, type AccessRange } from "@/lib/admin/access-log"
 import type { LeadAuditAction, LeadAuditSource } from "@/lib/db/lead-audit-repository"
 
 export const LEAD_CHANGE_LOG_PAGE_SIZE = 50
@@ -65,11 +61,6 @@ export function parseLeadChangeLogQuery(params: URLSearchParams): LeadChangeLogQ
 
 export function leadChangeWindow(query: LeadChangeLogQuery, now = new Date()) {
   return accessWindow({ range: query.range, from: query.from, to: query.to }, now)
-}
-
-/** `%` and `_` typed in the search box match themselves. */
-export function leadChangeSearchPattern(q: string): string {
-  return `%${escapeIlike(q)}%`
 }
 
 export type LeadChangeLogRow = {

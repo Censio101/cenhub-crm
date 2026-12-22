@@ -3,12 +3,12 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import {
   LEAD_CHANGE_LOG_PAGE_SIZE,
   LEAD_CHANGE_NO_PERSON,
-  leadChangeSearchPattern,
   leadChangeWindow,
   type LeadChangeLogPerson,
   type LeadChangeLogQuery,
   type LeadChangeLogRow,
 } from "@/lib/admin/lead-change-log"
+import { searchFilter } from "@/lib/admin/access-log"
 import type { LeadAuditAction, LeadAuditSource } from "@/lib/db/lead-audit-repository"
 import { resolveLeadSheetForOrganization } from "@/lib/db/lead-sheet-repository"
 import { parseLeadFieldChanges } from "@/lib/leads/lead-change-diff"
@@ -49,14 +49,19 @@ export async function listLeadChanges(
   if (window.start) request = request.gte("created_at", window.start)
   if (window.end) request = request.lt("created_at", window.end)
   if (query.action) request = request.eq("action", query.action)
-  if (query.person === LEAD_CHANGE_NO_PERSON) request = request.is("actor_user_id", null)
-  else if (query.person) request = request.eq("actor_user_id", query.person)
-  if (query.q) {
-    const pattern = leadChangeSearchPattern(query.q)
-    request = request.or(
-      `lead_name.ilike.${pattern},lead_email.ilike.${pattern},lead_phone.ilike.${pattern},actor_name.ilike.${pattern},actor_email.ilike.${pattern}`
-    )
-  }
+  if (query.person === LEAD_CHANGE_NO_PERSON) {
+    // A removed user has no id left on their rows, but still has a name or email.
+    request = request
+      .in("source", ["webhook", "meta", "import", "system"])
+      .is("actor_user_id", null)
+      .is("actor_name", null)
+      .is("actor_email", null)
+  } else if (query.person) request = request.eq("actor_user_id", query.person)
+  const search = searchFilter(
+    ["lead_name", "lead_email", "lead_phone", "actor_name", "actor_email"],
+    query.q
+  )
+  if (search) request = request.or(search)
   // Edits saved before change details existed say nothing useful. Hidden unless asked for.
   if (!query.includeOlder) {
     request = request.or("action.neq.updated,changes.not.is.null")

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  leadChangeSearchPattern,
   leadChangeWindow,
   parseLeadChangeLogQuery,
 } from "@/lib/admin/lead-change-log"
@@ -40,11 +39,5 @@ describe("parseLeadChangeLogQuery", () => {
     const window = leadChangeWindow(parsed)
     expect(window.start).not.toBeNull()
     expect(window.end).not.toBeNull()
-  })
-})
-
-describe("leadChangeSearchPattern", () => {
-  it("drops characters that would change the search filter", () => {
-    expect(leadChangeSearchPattern("50%_a,(b)")).toBe("%50ab%")
   })
 })

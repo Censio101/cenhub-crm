@@ -6,6 +6,7 @@ import {
   isUniqueViolation,
   laterIso,
   parseAccessLogQuery,
+  searchFilter,
 } from "@/lib/admin/access-log"
 import { sessionIdFromAccessToken } from "@/lib/auth/access-session-id"
 
@@ -86,5 +87,27 @@ describe("access log", () => {
       clientSlug: null,
       range: "7d",
     })
+  })
+})
+
+describe("searchFilter", () => {
+  it("keeps the dots in an email, so a full address can be found", () => {
+    expect(searchFilter(["full_name", "email"], "test.lead@example.dk")).toBe(
+      'full_name.ilike."%test.lead@example.dk%",email.ilike."%test.lead@example.dk%"'
+    )
+  })
+
+  it("keeps typed text inside the quoted value", () => {
+    expect(searchFilter(["email"], "a,b)")).toBe('email.ilike."%a,b)%"')
+    expect(searchFilter(["email"], 'x",id.eq.1')).toBe('email.ilike."%x\\",id.eq.1%"')
+  })
+
+  it("matches % and _ literally", () => {
+    expect(searchFilter(["email"], "50%_a")).toBe('email.ilike."%50\\\\%\\\\_a%"')
+  })
+
+  it("returns null when nothing is left to search for", () => {
+    expect(searchFilter(["email"], "  ")).toBeNull()
+    expect(searchFilter(["email"], "**")).toBeNull()
   })
 })

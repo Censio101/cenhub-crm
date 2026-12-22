@@ -4,6 +4,7 @@ import { syncCustomerForWonLead } from "@/lib/db/customers-sync"
 import {
   leadAuditSnapshot,
   recordLeadAuditEvent,
+  recordLeadsHardDeleted,
   type LeadAuditContext,
 } from "@/lib/db/lead-audit-repository"
 import { applyWonDateForStatusChange } from "@/lib/db/won-date"
@@ -21,24 +22,15 @@ import { queueLeadStageEventsAfterResponse } from "@/lib/meta/capi-outbox"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { isSupabaseConfigured } from "@/lib/supabase/config"
 
-async function leadSnapshotsForAudit(
-  organizationId: string,
-  leadIds: readonly string[]
-): Promise<Map<string, ReturnType<typeof leadAuditSnapshot>>> {
-  try {
-    const { data } = await createAdminClient()
-      .from("leads")
-      .select("id, full_name, email, phone")
-      .eq("organization_id", organizationId)
-      .in("id", [...leadIds])
-    return new Map(
-      ((data ?? []) as { id: string; full_name: string | null; email: string | null; phone: string | null }[]).map(
-        (lead) => [lead.id, leadAuditSnapshot(lead)]
-      )
-    )
-  } catch {
-    return new Map()
-  }
+/** Name, email and phone for a lead that is about to be deleted. Best-effort. */
+async function leadSnapshotForAudit(organizationId: string, leadId: string) {
+  const { data } = await createAdminClient()
+    .from("leads")
+    .select("full_name, email, phone")
+    .eq("id", leadId)
+    .eq("organization_id", organizationId)
+    .maybeSingle()
+  return leadAuditSnapshot(data)
 }
 
 export async function getLeadById(
@@ -186,7 +178,7 @@ export async function deleteLeadById(
   leadId: string,
   audit: LeadAuditContext = {}
 ): Promise<void> {
-  const snapshot = (await leadSnapshotsForAudit(organizationId, [leadId])).get(leadId)
+  const snapshot = await leadSnapshotForAudit(organizationId, leadId)
   const { error: rpcError } = await supabase.rpc("soft_delete_lead", { p_lead_id: leadId })
   if (rpcError) {
     const msg = rpcError.message ?? "Failed to delete lead"
@@ -217,7 +209,7 @@ export async function deleteLeadById(
     leadId,
     "soft_deleted",
     { ...audit, source: audit.source ?? "api" },
-    snapshot ?? {}
+    snapshot
   )
 }
 
@@ -230,29 +222,19 @@ export async function hardDeleteLeadsByIds(
 ): Promise<number> {
   if (leadIds.length === 0) return 0
 
-  const snapshots = await leadSnapshotsForAudit(organizationId, leadIds)
-  for (const leadId of leadIds) {
-    await recordLeadAuditEvent(
-      supabase,
-      organizationId,
-      leadId,
-      "hard_deleted",
-      { ...audit, source: audit.source ?? "api" },
-      snapshots.get(leadId) ?? {}
-    )
-  }
-
   const admin = createAdminClient()
   await admin.from("customers").delete().in("lead_id", [...leadIds])
 
-  const { error, count } = await supabase
+  const { data: removed, error } = await supabase
     .from("leads")
-    .delete({ count: "exact" })
+    .delete()
     .eq("organization_id", organizationId)
     .in("id", [...leadIds])
+    .select("id, full_name, email, phone")
 
   if (error) throw error
-  return count ?? leadIds.length
+  await recordLeadsHardDeleted(organizationId, removed ?? [], audit)
+  return removed?.length ?? 0
 }
 
 /** @deprecated Prefer deleteLeadById (soft). Kept for call sites that expect a count. */

@@ -201,17 +201,15 @@ function csvCell(value: string): string {
   return value
 }
 
-export function escapeIlike(value: string): string {
-  return value.replace(/[%_\\,().]/g, "")
-}
-
-export async function anonymizeAccessEventsForUser(
-  admin: SupabaseClient,
-  userId: string
-): Promise<void> {
-  const { error } = await admin
-    .from("access_events")
-    .update({ email: null, full_name: null })
-    .eq("user_id", userId)
-  if (error && error.code !== "42P01") throw error
+/**
+ * PostgREST `or` filter: any of the columns contains the typed text. The text is matched literally,
+ * so dots, commas, parentheses, `%` and `_` in an email or name are safe. `*` is dropped because
+ * PostgREST always reads it as a wildcard. Null when there is nothing to search for.
+ */
+export function searchFilter(columns: readonly string[], text: string): string | null {
+  const literal = text.replace(/\*/g, "").trim()
+  if (!literal) return null
+  const like = literal.replace(/[\\%_]/g, "\\$&")
+  const quoted = `"%${like.replace(/["\\]/g, "\\$&")}%"`
+  return columns.map((column) => `${column}.ilike.${quoted}`).join(",")
 }

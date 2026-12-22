@@ -24,7 +24,7 @@ Multi-tenant B2B CRM: each **organization** is a client. Assets are lead PII, cu
 | Area | Control |
 |------|---------|
 | Soft delete | `soft_delete_lead()` RPC + `deleted_at`; clients do not see deleted rows; Censio admin can restore via API |
-| Audit | Append-only `lead_audit_events` (create, update, soft/hard delete, restore) |
+| Audit | Append-only `lead_audit_events` (create, update, soft/hard delete, restore) with person, old and new values, and the lead's name, email and phone (096-099). Written by the server only, read by Censio admins only |
 | Auth log retention | `purge_auth_request_log()` via daily cron |
 | Edge | Security headers in `next.config.ts`; timing-safe funnel webhook secret compare |
 | CI | GitHub Actions: `npm test` + admin-route auth check; tenant isolation on PR and main push (when GitHub Supabase secrets are set) |

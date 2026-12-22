@@ -55,6 +55,9 @@ const pillSelectClass =
 
 const CHANGES_SHOWN = 3
 
+/** Uploaded images are stored as `<organization id>/<lead id>/<field>/<file>`. */
+const UPLOADED_IMAGE_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[^/]+\/[^/]+$/i
+
 function actionLabelKey(action: LeadAuditAction): MessageKey {
   return ACTIONS.find((item) => item.id === action)?.labelKey ?? "leadLogActionUpdated"
 }
@@ -183,6 +186,7 @@ export function LeadChangeLogSection({ clientSlug }: { clientSlug: string }) {
     if (typeof value === "boolean") return value ? t("leadLogYes") : t("leadLogNo")
     if (typeof value === "number") return numberFormat.format(value)
     const text = String(value)
+    if (field.startsWith("custom:") && UPLOADED_IMAGE_PATH.test(text)) return t("leadLogImage")
     if (field === "status" && isLeadStatusId(text)) return t(leadStatusLabelKey(text))
     if (field === "segment" && isLeadSegmentId(text)) return t(leadSegmentLabelKey(text))
     return text
@@ -280,7 +284,14 @@ export function LeadChangeLogSection({ clientSlug }: { clientSlug: string }) {
   }
 
   function filterByPerson(row: LeadChangeLogRow) {
-    setPerson(row.actorUserId ?? LEAD_CHANGE_NO_PERSON)
+    const removedPerson = row.actorUserId ? "" : row.actorEmail || row.actorName || ""
+    if (removedPerson) {
+      // A removed user is no longer in the person list, so search for them instead.
+      setPerson("")
+      setQuery(removedPerson)
+    } else {
+      setPerson(row.actorUserId ?? LEAD_CHANGE_NO_PERSON)
+    }
     resetPage()
   }
 
@@ -444,8 +455,12 @@ export function LeadChangeLogSection({ clientSlug }: { clientSlug: string }) {
             {t("leadLogLoadError")}
           </p>
         ) : showSkeleton ? (
-          <div className="border-t border-[#e8e0d8] p-4">
-            <TableSkeleton rows={6} />
+          <div className="overflow-hidden border-t border-[#e8e0d8]">
+            <table className="w-full">
+              <tbody>
+                <TableSkeleton rows={6} columns={5} />
+              </tbody>
+            </table>
           </div>
         ) : data && !loading && data.events.length === 0 ? (
           <p className="border-t border-[#e8e0d8] px-4 py-8 text-center text-sm text-muted-foreground">
@@ -563,6 +578,10 @@ function ActionPill({ action }: { action: LeadAuditAction }) {
 function PersonCell({ row, onFilter }: { row: LeadChangeLogRow; onFilter: () => void }) {
   const { t } = useLanguage()
   if (!row.actorUserId && !row.actorName && !row.actorEmail) {
+    // Edits made in the app before the person was recorded.
+    if (row.source === "api") {
+      return <span className="text-muted-foreground">{t("leadLogPersonNotRecorded")}</span>
+    }
     return (
       <button
         type="button"
@@ -618,7 +637,11 @@ function ChangeLines({
   const [expanded, setExpanded] = useState(false)
 
   if (row.action === "created") {
-    return <span className="text-muted-foreground">{t(sourceLabelKey(row.source))}</span>
+    return (
+      <span className="text-muted-foreground">
+        {t(row.source === "api" ? "leadLogAddedManually" : sourceLabelKey(row.source))}
+      </span>
+    )
   }
   if (row.action !== "updated") return <span className="text-muted-foreground">—</span>
   if (row.changes === null) {

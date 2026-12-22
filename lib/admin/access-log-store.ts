@@ -5,9 +5,8 @@ import {
   accessLogRoles,
   accessRangeStart,
   accessWindow,
-  anonymizeAccessEventsForUser,
   buildAccessEventInsert,
-  escapeIlike,
+  searchFilter,
   isUniqueViolation,
   laterIso,
   type AccessAudience,
@@ -96,8 +95,8 @@ function applyEventFilters(
   if (input.event) next = next.eq("event", input.event)
   if (window.start) next = next.gte("created_at", window.start)
   if (window.end) next = next.lt("created_at", window.end)
-  const needle = escapeIlike(input.q)
-  if (needle) next = next.or(`full_name.ilike.%${needle}%,email.ilike.%${needle}%`)
+  const search = searchFilter(["full_name", "email"], input.q)
+  if (search) next = next.or(search)
   return next
 }
 
@@ -371,5 +370,3 @@ export async function recordAccessLogout(): Promise<{ ok: true }> {
   }
   return { ok: true }
 }
-
-export { anonymizeAccessEventsForUser }
