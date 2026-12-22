@@ -94,10 +94,6 @@ export function SetupPasswordForm() {
     router.replace("/login?message=account_ready")
   }
 
-  if (loading) {
-    return <div className={cn(authCardClass, "h-72 animate-pulse")} aria-hidden="true" />
-  }
-
   return (
     <form className={cn(authCardClass, "grid gap-5")} onSubmit={handleSubmit}>
       {error ? (
@@ -109,7 +105,7 @@ export function SetupPasswordForm() {
         confirmPassword={confirmPassword}
         onPasswordChange={setPassword}
         onConfirmPasswordChange={setConfirmPassword}
-        disabled={submitting}
+        disabled={submitting || loading}
         appearance="dark"
       />
 

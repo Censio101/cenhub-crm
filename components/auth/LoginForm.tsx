@@ -45,6 +45,8 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null)
 
   const loginBusy = submitting || loginProgress !== null
+  // The session check on page load takes a moment. Do not dim the buttons for it.
+  const undimmed = loading && !loginBusy && "disabled:opacity-100!"
 
   const dismissMessage = useCallback(() => setMessage(null), [])
   const dismissError = useCallback(() => setError(null), [])
@@ -269,7 +271,8 @@ export function LoginForm() {
             type="button"
             className={cn(
               "absolute top-1/2 right-2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-white/60 hover:text-white disabled:pointer-events-none disabled:opacity-50",
-              authFocusRing
+              authFocusRing,
+              undimmed
             )}
             disabled={loginBusy || loading}
             aria-label={passwordVisible ? t("portalPasswordHide") : t("portalPasswordShow")}
@@ -287,7 +290,8 @@ export function LoginForm() {
           type="button"
           className={cn(
             "absolute top-0 right-0 rounded text-sm text-white/65 underline-offset-4 hover:text-white hover:underline disabled:opacity-60",
-            authFocusRing
+            authFocusRing,
+            undimmed
           )}
           disabled={loginBusy || loading}
           onClick={() => {
@@ -316,7 +320,7 @@ export function LoginForm() {
 
       <button
         type="submit"
-        className={cn(authPrimaryButtonClass, "mt-5")}
+        className={cn(authPrimaryButtonClass, "mt-5", undimmed)}
         disabled={loginBusy || loading}
         aria-busy={loginBusy}
       >
@@ -336,7 +340,7 @@ export function LoginForm() {
       </div>
       <button
         type="button"
-        className={authSecondaryButtonClass}
+        className={cn(authSecondaryButtonClass, undimmed)}
         disabled={loginBusy || loading}
         onClick={() => {
           void handleMagicLink()
