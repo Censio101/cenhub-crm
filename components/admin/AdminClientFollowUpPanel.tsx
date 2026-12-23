@@ -45,16 +45,13 @@ type Draft = {
   limits: Record<LimitKey, LimitDraft>
 }
 
-const LIMIT_ROWS: Record<LimitKey, { labelKey: MessageKey; hintKey?: MessageKey }> = {
-  new_waiting_call: { labelKey: leadStatusLabelKey("new_waiting_call"), hintKey: "followUpLimitNewHint" },
-  calls: { labelKey: "followUpLimitCalls", hintKey: "followUpLimitCallsHint" },
-  client_waiting_on_us: { labelKey: leadStatusLabelKey("client_waiting_on_us") },
-  waiting_on_client: { labelKey: leadStatusLabelKey("waiting_on_client") },
-  awaiting_proposal: {
-    labelKey: leadStatusLabelKey("awaiting_proposal"),
-    hintKey: "followUpLimitProposalHint",
-  },
-  proposal_sent: { labelKey: leadStatusLabelKey("proposal_sent"), hintKey: "followUpLimitSentHint" },
+const LIMIT_LABELS: Record<LimitKey, MessageKey> = {
+  new_waiting_call: leadStatusLabelKey("new_waiting_call"),
+  calls: "followUpLimitCalls",
+  client_waiting_on_us: leadStatusLabelKey("client_waiting_on_us"),
+  waiting_on_client: leadStatusLabelKey("waiting_on_client"),
+  awaiting_proposal: leadStatusLabelKey("awaiting_proposal"),
+  proposal_sent: leadStatusLabelKey("proposal_sent"),
 }
 
 const PREVIEW: { status: LeadStatusId; hours: number }[] = [
@@ -191,204 +188,178 @@ export function AdminClientFollowUpPanel({ slug }: { slug: string }) {
         ? t("followUpSaveError")
         : changed
           ? t("followUpUnsaved")
-          : t(notice === "saved" ? "followUpSaved" : "followUpNoChanges")
+          : notice === "saved"
+            ? t("followUpSaved")
+            : null
 
   const switches = [
-    { key: "showTime", label: "followUpShowTime", hint: "followUpShowTimeHint", disabled: false },
-    { key: "showPage", label: "followUpShowPage", hint: "followUpShowPageHint", disabled: !draft.showTime },
-    { key: "reminders", label: "followUpSendReminders", hint: "followUpSendRemindersHint", disabled: !draft.showTime },
+    { key: "showTime", label: "followUpShowTime", disabled: false },
+    { key: "showPage", label: "followUpShowPage", disabled: !draft.showTime },
+    { key: "reminders", label: "followUpSendReminders", disabled: !draft.showTime },
   ] as const
 
   return (
     <form
-      className="mx-auto flex w-full max-w-6xl flex-col gap-6"
+      className="grid w-full gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center"
       onSubmit={(event) => {
         event.preventDefault()
         void save()
       }}
     >
-      <header>
-        <h1 className="text-2xl font-medium tracking-tight sm:text-3xl">{t("clientNavFollowUp")}</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("followUpAdminDescription")}</p>
-      </header>
+      <h1 className="text-2xl font-medium tracking-tight sm:text-3xl">{t("clientNavFollowUp")}</h1>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="grid gap-6">
-          <section className={cn(adminSectionCardClass, "p-5")}>
-            <h2 className="text-base font-semibold">{t("followUpSeesTitle")}</h2>
-            <div className="mt-1 divide-y divide-[#efe7de]">
-              {switches.map((item) => (
-                <div key={item.key} className="flex items-center justify-between gap-5 py-3.5">
-                  <div>
-                    <p className="text-sm font-semibold">{t(item.label)}</p>
-                    <p className="text-sm text-muted-foreground">{t(item.hint)}</p>
-                  </div>
-                  <AdminSwitch
-                    checked={draft[item.key] && !item.disabled}
-                    disabled={item.disabled || saving}
-                    label={t(item.label)}
-                    onChange={(next) => change({ [item.key]: next })}
-                  />
-                </div>
-              ))}
-            </div>
-          </section>
-
+      <div className="grid gap-5 lg:col-span-2 lg:grid-cols-2">
+        <section className={cn(adminSectionCardClass, "px-5 py-2")}>
+          <div className="divide-y divide-[#efe7de]">
+            {switches.map((item) => (
+              <div key={item.key} className="flex min-h-14 items-center justify-between gap-5">
+                <span className="text-[15px] font-medium">{t(item.label)}</span>
+                <AdminSwitch
+                  checked={draft[item.key] && !item.disabled}
+                  disabled={item.disabled || saving}
+                  label={t(item.label)}
+                  onChange={(next) => change({ [item.key]: next })}
+                />
+              </div>
+            ))}
+          </div>
           <fieldset
-            disabled={!draft.showTime || saving}
-            className={cn(adminSectionCardClass, "min-w-0 p-5 disabled:opacity-50")}
+            disabled={!remindersOn || saving}
+            className="grid min-w-0 gap-3 pb-3 disabled:opacity-50 sm:grid-cols-[minmax(0,1fr)_10rem]"
           >
-            <h2 className="text-base font-semibold">{t("followUpLimitsTitle")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{t("followUpLimitsHint")}</p>
-            <div className="mt-3 divide-y divide-[#efe7de] border-t border-[#efe7de]">
-              {LIMIT_KEYS.map((key) => {
-                const row = LIMIT_ROWS[key]
-                const limit = draft.limits[key]
-                return (
-                  <div
-                    key={key}
-                    className="grid grid-cols-[minmax(0,1fr)_4.5rem_6.5rem] items-center gap-2.5 py-2"
-                  >
-                    <label htmlFor={`${id}-${key}`} className="text-sm font-medium">
-                      {t(row.labelKey)}
-                      {row.hintKey ? (
-                        <span className="block text-xs font-normal text-muted-foreground">
-                          {t(row.hintKey)}
-                        </span>
-                      ) : null}
-                    </label>
-                    <input
-                      id={`${id}-${key}`}
-                      inputMode="numeric"
-                      maxLength={3}
-                      value={limit.value}
-                      placeholder={t("followUpLimitNever")}
-                      aria-invalid={hours[key] === undefined}
-                      onChange={(event) => changeLimit(key, { value: event.target.value })}
-                      className={cn(
-                        adminFieldClass,
-                        "px-2 text-right tabular-nums aria-invalid:border-red-500"
-                      )}
-                    />
-                    <select
-                      value={limit.unit}
-                      aria-label={t("followUpUnitFor", { status: t(row.labelKey) })}
-                      onChange={(event) => changeLimit(key, { unit: event.target.value as Unit })}
-                      className={cn(adminFieldClass, "px-2")}
-                    >
-                      <option value="hours">{t("followUpHours")}</option>
-                      <option value="days">{t("followUpDays")}</option>
-                    </select>
-                  </div>
-                )
-              })}
+            <label className="grid gap-1 text-sm">
+              <span className="text-muted-foreground">{t("followUpReminderTo")}</span>
+              <input
+                type="text"
+                inputMode="email"
+                autoComplete="off"
+                placeholder="anna@firma.dk, bo@firma.dk"
+                value={draft.recipients}
+                onChange={(event) => change({ recipients: event.target.value })}
+                className={adminFieldClass}
+              />
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="text-muted-foreground">{t("followUpReminderTime")}</span>
+              <select
+                value={draft.hour}
+                onChange={(event) => change({ hour: Number(event.target.value) })}
+                className={adminFieldClass}
+              >
+                {Array.from({ length: 24 }, (_, hour) => (
+                  <option key={hour} value={hour}>
+                    {`${String(hour).padStart(2, "0")}:00`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </fieldset>
+        </section>
+
+        <section className={cn(adminSectionCardClass, "p-5")}>
+          <h2 className="text-base font-semibold">{t("followUpPreviewTitle")}</h2>
+          <div className="mt-3 overflow-hidden rounded-xl" aria-live="polite">
+            <div className="flex flex-wrap gap-x-5 gap-y-1 bg-[#2b150a] px-3.5 py-2.5 text-sm text-white/75">
+              <span>{t("navDashboard")}</span>
+              <span className="text-white">{t("navLeads")}</span>
+              {draft.showTime && draft.showPage ? <span>{t("navFollowUp")}</span> : null}
+              <span>{t("navCustomers")}</span>
             </div>
+            {PREVIEW.map((row) => {
+              const limit = limitHours(row.status, previewLimits)
+              return (
+                <div
+                  key={row.status}
+                  className={cn(
+                    "flex min-h-11 items-center justify-between gap-2 border-t border-white px-3.5 text-sm font-semibold",
+                    getLeadStatusCellClass(row.status)
+                  )}
+                >
+                  {t(leadStatusLabelKey(row.status))}
+                  {draft.showTime ? (
+                    <TimePill overdue={limit !== null && row.hours > limit}>
+                      {formatDuration(row.hours * HOUR_MS, locale, "short")}
+                    </TimePill>
+                  ) : null}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+
+        <fieldset
+          disabled={!draft.showTime || saving}
+          className={cn(adminSectionCardClass, "min-w-0 p-5 disabled:opacity-50 lg:col-span-2")}
+        >
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="text-base font-semibold">{t("followUpLimitsTitle")}</h2>
             <Button
               type="button"
               variant="outline"
-              className={cn(adminOutlineButtonClass, "mt-3")}
+              className={adminOutlineButtonClass}
               onClick={() => change({ limits: limitDrafts(DEFAULT_LIMITS) })}
             >
               {t("followUpUseDefaults")}
             </Button>
-          </fieldset>
-
-          <fieldset
-            disabled={!remindersOn || saving}
-            className={cn(adminSectionCardClass, "min-w-0 p-5 disabled:opacity-50")}
-          >
-            <h2 className="text-base font-semibold">{t("followUpReminderTitle")}</h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
-              <label className="grid content-start gap-1 text-sm">
-                <span className="text-muted-foreground">{t("followUpReminderTo")}</span>
-                <input
-                  type="text"
-                  inputMode="email"
-                  autoComplete="off"
-                  value={draft.recipients}
-                  onChange={(event) => change({ recipients: event.target.value })}
-                  className={adminFieldClass}
-                />
-                <span className="text-xs text-muted-foreground">{t("followUpReminderToHint")}</span>
-              </label>
-              <label className="grid content-start gap-1 text-sm">
-                <span className="text-muted-foreground">{t("followUpReminderTime")}</span>
-                <select
-                  value={draft.hour}
-                  onChange={(event) => change({ hour: Number(event.target.value) })}
-                  className={adminFieldClass}
-                >
-                  {Array.from({ length: 24 }, (_, hour) => (
-                    <option key={hour} value={hour}>
-                      {`${String(hour).padStart(2, "0")}:00`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </fieldset>
-        </div>
-
-        <div className="grid gap-6">
-          <section className={cn(adminSectionCardClass, "p-5")}>
-            <h2 className="text-base font-semibold">{t("followUpPreviewTitle")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t(
-                !draft.showTime
-                  ? "followUpPreviewOff"
-                  : draft.showPage
-                    ? "followUpPreviewPage"
-                    : "followUpPreviewNoPage"
-              )}
-            </p>
-            <div className="mt-4 overflow-hidden rounded-xl" aria-live="polite">
-              <div className="flex flex-wrap gap-x-4 gap-y-1 bg-[#2b150a] px-3.5 py-2.5 text-sm text-white/75">
-                <span>{t("navDashboard")}</span>
-                <span className="text-white">{t("navLeads")}</span>
-                {draft.showTime && draft.showPage ? <span>{t("navFollowUp")}</span> : null}
-                <span>{t("navCustomers")}</span>
-              </div>
-              {PREVIEW.map((row) => {
-                const limit = limitHours(row.status, previewLimits)
-                return (
-                  <div
-                    key={row.status}
-                    className={cn(
-                      "flex min-h-11 items-center justify-between gap-2 border-t border-white px-3.5 text-sm font-semibold",
-                      getLeadStatusCellClass(row.status)
-                    )}
+          </div>
+          <div className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+            {LIMIT_KEYS.map((key) => {
+              const label = t(LIMIT_LABELS[key])
+              const limit = draft.limits[key]
+              return (
+                <div key={key} className="grid grid-cols-[minmax(0,1fr)_7rem] gap-x-2 gap-y-1.5">
+                  <label htmlFor={`${id}-${key}`} className="col-span-2 text-sm font-medium">
+                    {label}
+                  </label>
+                  <input
+                    id={`${id}-${key}`}
+                    inputMode="numeric"
+                    maxLength={3}
+                    value={limit.value}
+                    placeholder={t("followUpLimitNever")}
+                    aria-invalid={hours[key] === undefined}
+                    onChange={(event) => changeLimit(key, { value: event.target.value })}
+                    className={cn(adminFieldClass, "tabular-nums aria-invalid:border-red-500")}
+                  />
+                  <select
+                    value={limit.unit}
+                    aria-label={t("followUpUnitFor", { status: label })}
+                    onChange={(event) => changeLimit(key, { unit: event.target.value as Unit })}
+                    className={adminFieldClass}
                   >
-                    {t(leadStatusLabelKey(row.status))}
-                    {draft.showTime ? (
-                      <TimePill overdue={limit !== null && row.hours > limit}>
-                        {formatDuration(row.hours * HOUR_MS, locale, "short")}
-                      </TimePill>
-                    ) : null}
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-          <section className={cn(adminSectionCardClass, "p-5")}>
-            <h2 className="text-base font-semibold">{t("followUpAlwaysSavedTitle")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{t("followUpAlwaysSavedText")}</p>
-          </section>
-        </div>
+                    <option value="hours">{t("followUpHours")}</option>
+                    <option value="days">{t("followUpDays")}</option>
+                  </select>
+                </div>
+              )
+            })}
+          </div>
+        </fieldset>
       </div>
 
+      {/* Beside the title on a wide screen, pinned to the bottom on a phone. */}
       <div
         className={cn(
           adminSectionCardClass,
-          "sticky bottom-4 z-10 flex flex-wrap items-center gap-2.5 px-5 py-3.5"
+          "sticky bottom-4 z-10 flex flex-wrap items-center gap-2.5 px-4 py-3",
+          "lg:static lg:col-start-2 lg:row-start-1 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
         )}
       >
-        <Button type="submit" disabled={!changed || badLimit || badRecipients || saving}>
-          {t(saving ? "followUpSaving" : "followUpSave")}
-        </Button>
+        <span
+          role="status"
+          className={cn(
+            "text-sm empty:hidden",
+            badLimit || badRecipients || notice === "error"
+              ? "text-danger-foreground"
+              : "text-muted-foreground"
+          )}
+        >
+          {status}
+        </span>
         <Button
           type="button"
           variant="outline"
-          className={adminOutlineButtonClass}
+          className={cn(adminOutlineButtonClass, "ml-auto")}
           disabled={!changed || saving}
           onClick={() => {
             setNotice(null)
@@ -397,17 +368,9 @@ export function AdminClientFollowUpPanel({ slug }: { slug: string }) {
         >
           {t("followUpCancel")}
         </Button>
-        <span
-          role="status"
-          className={cn(
-            "text-sm",
-            badLimit || badRecipients || notice === "error"
-              ? "text-danger-foreground"
-              : "text-muted-foreground"
-          )}
-        >
-          {status}
-        </span>
+        <Button type="submit" disabled={!changed || badLimit || badRecipients || saving}>
+          {t(saving ? "followUpSaving" : "followUpSave")}
+        </Button>
       </div>
     </form>
   )

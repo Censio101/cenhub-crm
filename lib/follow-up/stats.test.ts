@@ -4,6 +4,7 @@ import { compareFirstCalls, type FollowUpStats } from "@/lib/follow-up/stats"
 
 const stats = (won: number, lost: number, wonSeconds = 100, lostSeconds = 200): FollowUpStats => ({
   statusSeconds: {},
+  stepAverageSeconds: null,
   firstCallMedianSeconds: null,
   wonAverageSeconds: null,
   wonFirstCall: { leads: won, seconds: won ? wonSeconds : null },

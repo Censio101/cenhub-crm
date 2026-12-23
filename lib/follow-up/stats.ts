@@ -12,6 +12,8 @@ type FirstCall = { leads: number; seconds: number | null }
 export type FollowUpStats = {
   /** Average length of finished periods. A status nobody finished is missing. */
   statusSeconds: Partial<Record<LeadStatusId, number>>
+  /** Average over every finished period, whatever its status. */
+  stepAverageSeconds: number | null
   firstCallMedianSeconds: number | null
   wonAverageSeconds: number | null
   wonFirstCall: FirstCall

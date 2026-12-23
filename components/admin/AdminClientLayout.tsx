@@ -147,7 +147,7 @@ export function AdminClientLayout({ children }: { children: ReactNode }) {
     )
   }
 
-  if (!isReady && section === "access-log") {
+  if (!isReady && (section === "access-log" || section === "follow-up")) {
     return <div className={heroWidthClass}>{children}</div>
   }
 
@@ -264,7 +264,11 @@ export function AdminClientLayout({ children }: { children: ReactNode }) {
             ? cn(contentWidthClass, "max-w-4xl")
             : isMetaInstantForms
               ? heroWidthClass
-              : isLeadSheet || isFunnels || section === "import" || section === "access-log"
+              : isLeadSheet ||
+                  isFunnels ||
+                  section === "import" ||
+                  section === "access-log" ||
+                  section === "follow-up"
                 ? heroWidthClass
                 : isIndustries ||
                     section === "services" ||

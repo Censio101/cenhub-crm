@@ -106,53 +106,93 @@ function FollowUpContent({ data, followUp }: { data: FollowUpPageData; followUp:
   const { overdue, overdueCount, stats } = data
   const time = (seconds: number) => formatDuration(seconds * 1000, locale)
 
-  const averages = TIMED_STATUSES.flatMap((status) => {
-    const seconds = stats.statusSeconds[status]
-    if (seconds === undefined) return []
+  // Every status is listed, also the ones no lead has finished yet.
+  const averages = TIMED_STATUSES.map((status) => {
     const limit = limitHours(status, followUp.limits)
-    return [{ status, seconds, limitSeconds: limit === null ? null : limit * 3600 }]
+    return {
+      status,
+      seconds: stats.statusSeconds[status] ?? null,
+      limitSeconds: limit === null ? null : limit * 3600,
+    }
   })
-  const longest = Math.max(1, ...averages.map((row) => Math.max(row.seconds, row.limitSeconds ?? 0)))
+  const longest = Math.max(
+    1,
+    ...averages.map((row) => Math.max(row.seconds ?? 0, row.limitSeconds ?? 0))
+  )
   const firstCalls = compareFirstCalls(stats)
 
   return (
     <div className="dashboard-card overflow-hidden">
-      <dl className="grid grid-cols-3 border-b border-border">
+      <dl className="grid grid-cols-2 border-b border-border sm:grid-cols-4">
         <Figure label={t("followUpOverdueNow")} className={overdueCount > 0 ? "text-[#8f1414]" : ""}>
           {overdueCount}
         </Figure>
         <Figure label={t("followUpFirstCall")}>
           {stats.firstCallMedianSeconds === null ? null : time(stats.firstCallMedianSeconds)}
         </Figure>
+        <Figure label={t("followUpStepAverage")}>
+          {stats.stepAverageSeconds === null ? null : time(stats.stepAverageSeconds)}
+        </Figure>
         <Figure label={t("followUpLeadToWon")}>
           {stats.wonAverageSeconds === null ? null : time(stats.wonAverageSeconds)}
         </Figure>
       </dl>
 
+      {firstCalls ? (
+        <section className="grid items-center gap-x-12 gap-y-5 bg-[#2b150a] p-5 text-white sm:p-7 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          <div>
+            <h2 className="text-xl leading-snug font-semibold sm:text-2xl">
+              {t(firstCalls.wonSooner ? "followUpWonSooner" : "followUpFirstCallSpeed")}
+            </h2>
+            <p className="mt-1.5 text-sm text-white/75">
+              {t("followUpFirstCallBasis", {
+                won: stats.wonFirstCall.leads,
+                lost: stats.lostFirstCall.leads,
+              })}
+            </p>
+          </div>
+          <div className="grid gap-3">
+            {(["won", "lost"] as const).map((status) => (
+              <div
+                key={status}
+                className="grid grid-cols-[3.5rem_minmax(0,1fr)_6rem] items-center gap-3"
+              >
+                <span className="font-medium">{t(status === "won" ? "followUpWon" : "followUpLost")}</span>
+                <span className="h-7 overflow-hidden rounded-md bg-white/10" aria-hidden="true">
+                  <span
+                    className={cn("block h-full rounded-md", getLeadStatusCellClass(status))}
+                    style={{
+                      width: `${(firstCalls[status] / Math.max(firstCalls.won, firstCalls.lost, 1)) * 100}%`,
+                    }}
+                  />
+                </span>
+                <span className="text-right text-xl font-semibold whitespace-nowrap tabular-nums sm:text-2xl">
+                  {time(firstCalls[status])}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       <div className="grid md:grid-cols-2 md:divide-x md:divide-border">
         <section className="min-w-0 p-5">
           <h2 className="text-base font-semibold">{t("followUpAverageTitle")}</h2>
-          {averages.length === 0 ? (
-            <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-              {t("followUpCollecting")}
-            </p>
-          ) : (
-            <>
-              <p className="mt-1 mb-3 text-sm text-muted-foreground">{t("followUpAverageHint")}</p>
-              <div className="grid gap-1">
-                {averages.map((row) => (
-                  <Bar
-                    key={row.status}
-                    label={t(leadStatusLabelKey(row.status))}
-                    status={row.status}
-                    share={row.seconds / longest}
-                    mark={row.limitSeconds === null ? null : row.limitSeconds / longest}
-                    value={time(row.seconds)}
-                  />
-                ))}
-              </div>
-            </>
-          )}
+          <p className="mt-1 mb-3 text-sm text-muted-foreground">
+            {t(stats.stepAverageSeconds === null ? "followUpCollecting" : "followUpAverageHint")}
+          </p>
+          <div className="grid gap-1">
+            {averages.map((row) => (
+              <Bar
+                key={row.status}
+                label={t(leadStatusLabelKey(row.status))}
+                status={row.status}
+                share={(row.seconds ?? 0) / longest}
+                mark={row.limitSeconds === null ? null : row.limitSeconds / longest}
+                value={row.seconds === null ? null : time(row.seconds)}
+              />
+            ))}
+          </div>
         </section>
 
         <section className="min-w-0 border-t border-border p-5 md:border-t-0">
@@ -189,34 +229,6 @@ function FollowUpContent({ data, followUp }: { data: FollowUpPageData; followUp:
           )}
         </section>
       </div>
-
-      {firstCalls ? (
-        <section className="grid items-center gap-x-10 gap-y-3 border-t border-border bg-[#faf3ec] p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-          <div>
-            <h2 className="text-lg leading-snug font-semibold">
-              {t(firstCalls.wonSooner ? "followUpWonSooner" : "followUpFirstCallSpeed")}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("followUpFirstCallBasis", {
-                won: stats.wonFirstCall.leads,
-                lost: stats.lostFirstCall.leads,
-              })}
-            </p>
-          </div>
-          <div className="grid gap-1">
-            {(["won", "lost"] as const).map((status) => (
-              <Bar
-                key={status}
-                label={t(status === "won" ? "followUpWon" : "followUpLost")}
-                status={status}
-                share={firstCalls[status] / Math.max(firstCalls.won, firstCalls.lost, 1)}
-                mark={null}
-                value={time(firstCalls[status])}
-              />
-            ))}
-          </div>
-        </section>
-      ) : null}
     </div>
   )
 }
@@ -260,8 +272,10 @@ function Bar({
   share: number
   /** Where the client's limit is, or null without one. */
   mark: number | null
-  value: string
+  /** Null when no lead has finished this status yet. */
+  value: string | null
 }) {
+  const { t } = useLanguage()
   return (
     <div className="grid min-h-9 grid-cols-[7.5rem_minmax(0,1fr)_4.5rem] items-center gap-2.5 text-sm sm:grid-cols-[9.5rem_minmax(0,1fr)_4.5rem]">
       <span className="leading-tight">{label}</span>
@@ -277,7 +291,14 @@ function Bar({
           />
         )}
       </span>
-      <span className="text-right font-semibold tabular-nums">{value}</span>
+      {value === null ? (
+        <span className="text-right text-muted-foreground">
+          <span aria-hidden="true">–</span>
+          <span className="sr-only">{t("followUpNoneYet")}</span>
+        </span>
+      ) : (
+        <span className="text-right font-semibold tabular-nums">{value}</span>
+      )}
     </div>
   )
 }
