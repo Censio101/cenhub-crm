@@ -7,6 +7,7 @@ import {
   recordLeadsHardDeleted,
   type LeadAuditContext,
 } from "@/lib/db/lead-audit-repository"
+import { fetchAllRows } from "@/lib/db/fetch-all-rows"
 import { applyWonDateForStatusChange } from "@/lib/db/won-date"
 import {
   filterPatchForLockedLead,
@@ -54,16 +55,18 @@ export async function listLeadsForOrganization(
   supabase: SupabaseClient,
   organizationId: string
 ): Promise<Lead[]> {
-  const { data, error } = await supabase
-    .from("leads")
-    .select("*")
-    .eq("organization_id", organizationId)
-    .is("deleted_at", null)
-    .order("lead_date", { ascending: false })
-    .order("lead_time", { ascending: false, nullsFirst: false })
-
-  if (error) throw error
-  return (data as LeadRow[]).map(leadRowToLead)
+  const rows = await fetchAllRows<LeadRow>((from, to) =>
+    supabase
+      .from("leads")
+      .select("*", { count: "exact" })
+      .eq("organization_id", organizationId)
+      .is("deleted_at", null)
+      .order("lead_date", { ascending: false })
+      .order("lead_time", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: true })
+      .range(from, to)
+  )
+  return rows.map(leadRowToLead)
 }
 
 export function listMockLeads(): Lead[] {

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
+import { fetchAllRows } from "@/lib/db/fetch-all-rows"
 import type { CustomerRow } from "@/lib/db/types"
 import {
   MOCK_CUSTOMERS,
@@ -50,14 +51,16 @@ export async function listCustomersForOrganization(
   supabase: SupabaseClient,
   organizationId: string
 ): Promise<Customer[]> {
-  const { data, error } = await supabase
-    .from("customers")
-    .select("*, leads ( custom_fields )")
-    .eq("organization_id", organizationId)
-    .order("closed_date", { ascending: false })
-
-  if (error) throw error
-  return ((data ?? []) as CustomerRowWithLead[]).map(customerRowToCustomer)
+  const rows = await fetchAllRows<CustomerRowWithLead>((from, to) =>
+    supabase
+      .from("customers")
+      .select("*, leads ( custom_fields )", { count: "exact" })
+      .eq("organization_id", organizationId)
+      .order("closed_date", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, to)
+  )
+  return rows.map(customerRowToCustomer)
 }
 
 export function listMockCustomers(): Customer[] {

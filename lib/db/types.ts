@@ -147,6 +147,8 @@ export type LeadRow = {
   import_id: string | null
   lead_funnel_id: string | null
   funnel_source_label: string | null
+  /** Last status change. Kept by a database trigger; the app never writes it. */
+  status_changed_at?: string
   created_at: string
   updated_at: string
 }
