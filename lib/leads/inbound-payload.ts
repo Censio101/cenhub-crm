@@ -10,7 +10,11 @@ import {
   type LeadSegmentId,
 } from "@/lib/leads"
 import { parseFormStatus, type FormStatus } from "@/lib/lead-sheet/form-steps"
-import { nowLeadDateTime, parseLeadDateTime } from "@/lib/leads/lead-datetime"
+import {
+  nowLeadDateTime,
+  parseInboundLeadDateTime,
+  parseLeadDateTime,
+} from "@/lib/leads/lead-datetime"
 import {
   escapePathSegment,
   getByPath,
@@ -151,7 +155,7 @@ export function parseCanonicalInbound(body: Record<string, unknown>): ParseInbou
   const fullName = asString(body.fullName)
   const email = asString(body.email)
   const phone = asString(body.phone)
-  const parsedDate = parseLeadDateTime(body.leadDate)
+  const parsedDate = parseInboundLeadDateTime(body.leadDate)
   const warnings: InboundWarning[] = []
 
   // Name, email and phone are only required in the Add Lead popup. From senders a lead is

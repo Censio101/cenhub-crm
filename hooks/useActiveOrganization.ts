@@ -2,6 +2,7 @@
 
 import { useSession, type SessionReloadOptions } from "@/components/session/SessionProvider"
 import type { UserRole } from "@/lib/db/types"
+import type { ClientFollowUp } from "@/lib/follow-up/settings"
 import type { OrganizationLogoBackground } from "@/lib/organization-logo"
 import type { MetricId } from "@/lib/performance/types"
 import type { CplBasis } from "@/lib/performance/visible-metrics"
@@ -24,6 +25,8 @@ export type ActiveOrganization = {
   dashboardHiddenMetrics: MetricId[]
   /** `qualified`: the cost-per-lead card counts qualified leads only (CPQL). */
   dashboardCplBasis: CplBasis
+  /** Time in status and the Follow-up page. Null when switched off for this client. */
+  followUp: ClientFollowUp | null
 }
 
 type ActiveOrganizationState = {

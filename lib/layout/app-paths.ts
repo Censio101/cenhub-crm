@@ -46,6 +46,7 @@ export function isClientDashboardPath(pathname: string) {
     pathname === "/" ||
     pathname.startsWith("/overblik") ||
     pathname.startsWith("/leads") ||
+    pathname.startsWith("/opfolgning") ||
     pathname.startsWith("/kunder") ||
     pathname.startsWith("/lead-performance") ||
     pathname.startsWith("/indstillinger") ||

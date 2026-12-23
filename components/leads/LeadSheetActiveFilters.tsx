@@ -83,6 +83,7 @@ export function LeadSheetActiveFilters({
   showFormSourceFilter = false,
   sheetFormSource = "all",
   onSheetFormSourceChange,
+  onClearOverdue,
 }: {
   dateIsAllTime: boolean
   datePreset: DatePreset
@@ -105,6 +106,8 @@ export function LeadSheetActiveFilters({
   showFormSourceFilter?: boolean
   sheetFormSource?: string | "all"
   onSheetFormSourceChange?: (next: string | "all") => void
+  /** Set while only overdue leads are shown. */
+  onClearOverdue?: () => void
 }) {
   const { locale, t } = useLanguage()
   const chips: Chip[] = []
@@ -118,6 +121,10 @@ export function LeadSheetActiveFilters({
           : t(DATE_PRESET_MESSAGE_KEYS[datePreset]),
       onRemove: onResetDate,
     })
+  }
+
+  if (onClearOverdue) {
+    chips.push({ key: "overdue", label: t("followUpOverdue"), onRemove: onClearOverdue })
   }
 
   if (statusFilter !== "all") {

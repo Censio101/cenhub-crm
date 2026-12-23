@@ -27,7 +27,7 @@ Before changing anything a client (`client_admin` or `client_user`) sees, read `
 
 Rules that always apply:
 
-- A client sees only: Dashboard, Leads, Kunder in the header, and a dropdown with exactly Virksomhedsoplysninger (`/virksomhed`), Mine indstillinger (`/konto`), and Log ud.
+- A client sees only: Dashboard, Leads, Opfølgning (`/opfolgning`, only when a Censio admin switched it on for that client) and Kunder in the header, and a dropdown with exactly Virksomhedsoplysninger (`/virksomhed`), Mine indstillinger (`/konto`), and Log ud.
 - Auth pages (`/login`, `/logget-ud`, `/auth/*`, `/tilmelding*`) show the Censio logo only: no dropdown, no nav, no language switcher.
 - Session data comes from the single session context (`useActiveOrganization` / `useUserProfile` read from it). Do not add new `/api/auth/me` fetches in components. Call `reload()` after any save the header shows.
 - Never show demo data to a signed-in client: no `CURRENT_COMPANY`, no localStorage name, picture, or logo, no Hvidbjerg badge default.

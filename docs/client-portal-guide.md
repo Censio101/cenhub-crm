@@ -279,3 +279,13 @@ Not part of the work above; pick them up once the core is stable.
 - A first-login welcome card that points to Virksomhedsoplysninger while `organization.profileComplete` is false.
 - Mobile header: below `md`, move Dashboard, Leads, and Kunder into a bottom bar or a compact menu, so the logo and dropdown never wrap.
 - Browser tab titles with the company name, for example "Leads – Murermester".
+
+## Lead follow-up (time in status)
+
+Per client, switched on by a Censio admin at `/admin/clients/{slug}/follow-up`. When it is off, the client sees nothing of it and no extra data is sent.
+
+- **Rules:** `lib/follow-up/rules.ts` decides limits, overdue and how times are written. The lead sheet, the Follow-up page and the reminder email all use it. Do not calculate overdue anywhere else.
+- **History:** database triggers (migration 100) save every status change to `lead_status_events`, for all clients, also when the feature is off. App code must never write `leads.status_changed_at` or that table. Going back to the previous status within 5 minutes voids the wrong event and restores the old time.
+- **Baseline events** mean the real start is unknown (leads from before migration 100, or entered more than a day late). They are left out of all averages.
+- **Follow-up page:** `/opfolgning`. The page and `/api/follow-up` both check the switch on the server.
+- **Reminder email:** `/api/cron/follow-up-reminders`, hourly. One email per client per Danish workday; `followup_reminder_log` is claimed before sending, so it can never go out twice.

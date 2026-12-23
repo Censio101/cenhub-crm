@@ -9,6 +9,7 @@ import {
   useState,
   type CSSProperties,
 } from "react"
+import { useSearchParams } from "next/navigation"
 import { useVirtualizer } from "@tanstack/react-virtual"
 
 import {
@@ -47,6 +48,9 @@ import { LeadImageFieldCell } from "@/components/leads/LeadImageFieldCell"
 import { LeadSheetEditableText } from "@/components/leads/LeadSheetEditableText"
 import { LeadSheetNoteCell } from "@/components/leads/LeadSheetNoteCell"
 import { LeadCardList } from "@/components/leads/LeadCardList"
+import { UndoStatusToast, type StatusUndo } from "@/components/follow-up/UndoStatusToast"
+import { useNow } from "@/hooks/useNow"
+import { compareMostOverdueFirst, isOverdue } from "@/lib/follow-up/rules"
 import { LeadSheetBulkSelectionBar } from "@/components/leads/LeadSheetBulkSelectionBar"
 import { LeadSheetToolbarMenu } from "@/components/leads/LeadSheetToolbarMenu"
 import { LeadSheetLeadQuickView } from "@/components/leads/LeadSheetLeadQuickView"
@@ -1125,7 +1129,7 @@ function renderLeadColumnCell(
         return (
           <LeadStatusTableCell
             key={`${lead.id}-${col.id}`}
-            status={lead.status}
+            lead={lead}
             label={t("leadSheetColStatus")}
             options={statuses}
             compact={density === "compact"}
@@ -1585,6 +1589,16 @@ export function LeadsBoard() {
   const canBulkDeleteLeads = role === "censio_admin"
   const mayDeleteLeads = canDeleteLeads(role)
 
+  // Time in status. Null when it is switched off for this client; the page is then unchanged.
+  const followUp = organization?.followUp ?? null
+  const now = useNow(followUp !== null)
+  // The Follow-up page and the reminder email link here with only the overdue leads shown.
+  const linkedToOverdue = useSearchParams().get("overdue") === "1"
+  const [overdueOnly, setOverdueOnly] = useState(linkedToOverdue)
+  const [overdueFirst, setOverdueFirst] = useState(linkedToOverdue)
+  const [statusUndo, setStatusUndo] = useState<StatusUndo | null>(null)
+  const clearStatusUndo = useCallback(() => setStatusUndo(null), [])
+
   const [selectedLeadIds, setSelectedLeadIds] = useState(() => new Set<string>())
   const [bulkSelectMode, setBulkSelectMode] = useState(false)
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
@@ -1699,17 +1713,75 @@ export function LeadsBoard() {
     [sheetScoped, statusFilter]
   )
 
-  const filtered = useMemo(() => {
-    const searched = search.trim()
-      ? inFilters.filter((lead) =>
-          matchesSearch(
-            [lead.fullName, lead.email, lead.phone, lead.companyName, lead.city, lead.address],
-            search
+  const searched = useMemo(
+    () =>
+      search.trim()
+        ? inFilters.filter((lead) =>
+            matchesSearch(
+              [lead.fullName, lead.email, lead.phone, lead.companyName, lead.city, lead.address],
+              search
+            )
           )
-        )
-      : inFilters
-    return sortLeadsWithSheetState(searched, leadSheet.columns, sheetSort, enabledServices)
-  }, [enabledServices, inFilters, leadSheet.columns, search, sheetSort])
+        : inFilters,
+    [inFilters, search]
+  )
+
+  const overdueLeads = useMemo(
+    () => (followUp ? searched.filter((lead) => isOverdue(lead, followUp, now)) : []),
+    [followUp, now, searched]
+  )
+  const shownLeads = followUp && overdueOnly ? overdueLeads : searched
+
+  const filtered = useMemo(
+    () =>
+      followUp && overdueFirst
+        ? [...shownLeads].sort((a, b) => compareMostOverdueFirst(a, b, followUp))
+        : sortLeadsWithSheetState(shownLeads, leadSheet.columns, sheetSort, enabledServices),
+    [enabledServices, followUp, leadSheet.columns, overdueFirst, sheetSort, shownLeads]
+  )
+
+  const overdueControls = followUp
+    ? {
+        count: overdueLeads.length,
+        only: overdueOnly,
+        onOnlyChange: (only: boolean) => {
+          setOverdueOnly(only)
+          if (only) setOverdueFirst(true)
+        },
+        first: overdueFirst,
+        onFirstChange: setOverdueFirst,
+      }
+    : undefined
+
+  /** Offers Undo when an edit changes the status. */
+  const offerStatusUndo = useCallback(
+    (id: string, status: LeadStatusId | undefined) => {
+      const before = leads.find((lead) => lead.id === id)
+      if (!followUp || !before || !status || status === before.status) return
+      setStatusUndo({ key: Date.now(), before, status })
+    },
+    [followUp, leads]
+  )
+
+  const handleLeadUpdate = useCallback(
+    (id: string, patch: Partial<Lead>) => {
+      offerStatusUndo(id, patch.status)
+      updateLead(id, patch)
+    },
+    [offerStatusUndo, updateLead]
+  )
+
+  const undoStatusChange = useCallback(
+    ({ before }: StatusUndo) => {
+      setStatusUndo(null)
+      updateLead(
+        before.id,
+        { status: before.status },
+        { statusChangedAt: before.statusChangedAt, wonDate: before.wonDate }
+      )
+    },
+    [updateLead]
+  )
 
   const toggleAllVisibleLeads = useCallback(
     (select: boolean) => {
@@ -1754,6 +1826,7 @@ export function LeadsBoard() {
     segmentFilter: "all",
     formSourceFilter: sheetFormSource,
     funnelFormViews,
+    statusPill: followUp !== null,
   })
 
   const sheetViewToolbar = (
@@ -1772,6 +1845,7 @@ export function LeadsBoard() {
     canBulkDeleteLeads && bulkSelectMode ? bulkSelection : undefined
 
   const handleSheetSort = useCallback((columnId: string, direction: SheetSortDirection | null) => {
+    setOverdueFirst(false)
     setSheetSort(direction ? { columnId, direction } : null)
   }, [])
 
@@ -1787,7 +1861,9 @@ export function LeadsBoard() {
 
   const pipelineStats = useMemo(() => computeLeadPipelineStats(filtered), [filtered])
 
+  const showsNothingOverdue = followUp !== null && overdueOnly && searched.length > 0
   const leadsEmptyText = useMemo(() => {
+    if (showsNothingOverdue) return t("followUpNothingOverdue")
     if (
       !dateIsAllTime &&
       !search.trim() &&
@@ -1807,6 +1883,7 @@ export function LeadsBoard() {
     sheetFormSource,
     sheetFunnel,
     sheetService,
+    showsNothingOverdue,
     statusFilter,
     t,
   ])
@@ -1935,6 +2012,7 @@ export function LeadsBoard() {
             sheetFormSource={sheetFormSource}
             onSheetFormSourceChange={setSheetFormSource}
             showFormSourceFilter={showFormSourceFilter}
+            overdue={overdueControls}
           />
           <LeadSheetScrollArea
             className="min-h-0 flex-1"
@@ -1965,10 +2043,10 @@ export function LeadsBoard() {
               columns={columnLayout.visibleColumns}
               canDelete={mayDeleteLeads}
               leads={filtered}
-              sheetSort={sheetSort}
+              sheetSort={followUp && overdueFirst ? null : sheetSort}
               onSheetSort={handleSheetSort}
               emptyText={leadsEmptyText}
-              onUpdate={updateLead}
+              onUpdate={handleLeadUpdate}
               onEdit={setEditingId}
               onDelete={(id) => {
                 void deleteLead(id)
@@ -2021,6 +2099,7 @@ export function LeadsBoard() {
           sheetFormSource={sheetFormSource}
           onSheetFormSourceChange={setSheetFormSource}
           showFormSourceFilter={showFormSourceFilter}
+          overdue={overdueControls}
           focusOpen={false}
           onToggleFocus={() => setSheetFocusOpen(true)}
         />
@@ -2053,10 +2132,10 @@ export function LeadsBoard() {
               columns={columnLayout.visibleColumns}
               canDelete={mayDeleteLeads}
               leads={filtered}
-              sheetSort={sheetSort}
+              sheetSort={followUp && overdueFirst ? null : sheetSort}
               onSheetSort={handleSheetSort}
               emptyText={leadsEmptyText}
-              onUpdate={updateLead}
+              onUpdate={handleLeadUpdate}
               onEdit={setEditingId}
               onDelete={(id) => {
                 void deleteLead(id)
@@ -2079,13 +2158,14 @@ export function LeadsBoard() {
               })}
             </span>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto">
-            <LeadCardList
-              leads={filtered}
-              emptyText={leadsEmptyText}
-              onEdit={setEditingId}
-            />
-          </div>
+          <LeadCardList
+            leads={filtered}
+            emptyText={leadsEmptyText}
+            onEdit={setEditingId}
+            onStatusChange={
+              followUp ? (id, status) => handleLeadUpdate(id, { status }) : undefined
+            }
+          />
         </div>
       </section>
       {editingLead ? (
@@ -2094,9 +2174,16 @@ export function LeadsBoard() {
           columns={leadSheet.columns}
           existingLeads={leads}
           lead={editingLead}
-          onSave={(patch) => saveLead(editingLead.id, patch)}
+          onSave={async (patch) => {
+            const saved = await saveLead(editingLead.id, patch)
+            offerStatusUndo(editingLead.id, patch.status)
+            return saved
+          }}
           onClose={() => setEditingId(null)}
         />
+      ) : null}
+      {followUp ? (
+        <UndoStatusToast undo={statusUndo} onUndo={undoStatusChange} onDone={clearStatusUndo} />
       ) : null}
         </ClientBoardEnter>
       )}

@@ -11,6 +11,7 @@ import { deleteLeadById, updateLeadById, usesDatabaseLeads } from "@/lib/db/lead
 import { resolveClientDashboardSheet } from "@/lib/db/lead-sheet-repository"
 import { stripHiddenCustomFields } from "@/lib/lead-sheet/client-visibility"
 import { applyCustomFieldsToPatch } from "@/lib/lead-sheet/apply-custom-fields-patch"
+import { sendsStatusTime, withStatusTime } from "@/lib/follow-up/lead-response"
 import { getOrganizationServiceAliasMap } from "@/lib/db/service-aliases-repository"
 import { resolveOrganizationServices } from "@/lib/db/services-repository"
 import { applyLeadServicePatch } from "@/lib/leads/apply-lead-service-patch"
@@ -49,9 +50,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     )
 
     const admin = createAdminClient()
-    const [services, serviceAliasMap] = await Promise.all([
+    const [services, serviceAliasMap, statusTime] = await Promise.all([
       resolveOrganizationServices(admin, session.organization.id),
       getOrganizationServiceAliasMap(admin, session.organization.id),
+      sendsStatusTime(admin, session.organization.id),
     ])
 
     let safePatch = applyLeadServicePatch(patch, leadSheet, services, serviceAliasMap)
@@ -80,7 +82,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     )
 
     return NextResponse.json({
-      lead: stripHiddenCustomFields(lead, hiddenCustomKeys),
+      lead: withStatusTime(stripHiddenCustomFields(lead, hiddenCustomKeys), statusTime),
       source: "supabase",
     })
   } catch (error) {

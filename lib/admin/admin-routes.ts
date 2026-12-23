@@ -25,6 +25,7 @@ export type AdminClientSection =
   | "services"
   | "email"
   | "access-log"
+  | "follow-up"
   | "settings"
 
 export function parseAdminClientSlug(pathname: string): string | null {
@@ -112,6 +113,12 @@ function sectionSuffix(pathname: string, slug: string): AdminClientSection | nul
     pathname.startsWith(`${legacyBase}/access-log`)
   ) {
     return "access-log"
+  }
+  if (
+    pathname.startsWith(`${canonicalBase}/follow-up`) ||
+    pathname.startsWith(`${legacyBase}/follow-up`)
+  ) {
+    return "follow-up"
   }
   if (
     pathname.startsWith(`${canonicalBase}/settings`) ||

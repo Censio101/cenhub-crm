@@ -4,6 +4,7 @@ import { useState } from "react"
 import { LayoutDashboardIcon, PencilIcon } from "lucide-react"
 
 import { useAdminClient } from "@/components/admin/AdminClientContext"
+import { AdminSwitch } from "@/components/admin/AdminSwitch"
 import { ModalShell } from "@/components/admin/ModalShell"
 import {
   adminIconBoxClass,
@@ -17,40 +18,6 @@ import { useAsyncEffect } from "@/lib/react/use-async-effect"
 import type { MetricId } from "@/lib/performance/types"
 import type { CplBasis } from "@/lib/performance/visible-metrics"
 import { cn } from "cn"
-
-function MetricSwitch({
-  checked,
-  disabled,
-  onChange,
-  label,
-}: {
-  checked: boolean
-  disabled?: boolean
-  onChange: (next: boolean) => void
-  label: string
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-        checked ? "bg-emerald-600" : "bg-[#d3c3b2]"
-      )}
-    >
-      <span
-        className={cn(
-          "pointer-events-none absolute top-0.5 size-5 rounded-full bg-white shadow-sm transition-transform",
-          checked ? "translate-x-[22px]" : "translate-x-0.5"
-        )}
-      />
-    </button>
-  )
-}
 
 /** Clear On / Off badge: green dot and text when on, grey when off. */
 function StatusPill({ on }: { on: boolean }) {
@@ -308,7 +275,7 @@ export function AdminClientDashboardMetricsSection() {
             <p className="text-sm font-semibold text-foreground">{t("dashboardMetricsToggleLabel")}</p>
             <div className="flex items-center gap-3">
               <StatusPill on={draftVisible} />
-              <MetricSwitch
+              <AdminSwitch
                 checked={draftVisible}
                 disabled={saving}
                 onChange={setDraftVisible}

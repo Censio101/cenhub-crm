@@ -11,6 +11,7 @@ import {
   FileUpIcon,
   WrenchIcon,
   FunnelIcon,
+  HourglassIcon,
   HistoryIcon,
   LayoutGridIcon,
   MailIcon,
@@ -89,6 +90,7 @@ export function ClientManageSidebar() {
     router.prefetch(adminClientSettingsSectionPath(slug, "meta-instant-forms"))
     router.prefetch(adminClientSettingsSectionPath(slug, "industries"))
     router.prefetch(adminClientSettingsSectionPath(slug, "lead-sheet"))
+    router.prefetch(adminClientSettingsSectionPath(slug, "follow-up"))
     router.prefetch(adminClientSettingsSectionPath(slug, "users"))
     router.prefetch(adminClientSettingsSectionPath(slug, "access-log"))
     router.prefetch(adminClientSettingsSectionPath(slug, "funnels"))
@@ -148,6 +150,12 @@ export function ClientManageSidebar() {
       labelKey: "clientNavLeadSheet",
       icon: SheetIcon,
       active: section === "lead-sheet",
+    },
+    {
+      href: adminClientSettingsSectionPath(slug, "follow-up"),
+      labelKey: "clientNavFollowUp",
+      icon: HourglassIcon,
+      active: section === "follow-up",
     },
     {
       href: adminClientSettingsSectionPath(slug, "users"),

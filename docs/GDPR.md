@@ -29,6 +29,7 @@ Lead PII (name, email, phone, address, custom fields), usage logs (`auth_request
 | Leads | Until client/Censio deletes or contract end |
 | Soft-deleted leads | Until restore or hard delete by Censio admin |
 | `lead_audit_events` (lead history) | No time limit. Keeps the lead's name, email, phone and changed values, also after a hard delete |
+| `lead_status_events` (status changes) | Deleted together with the lead. No contact details, only status, time and the user's id |
 | `access_events` (sign-in log) | 90 days (cron purge) |
 
 Removing a user deletes their login and profile. Their name and email stay in `lead_audit_events` and `access_events`, so the logs still show who did what.

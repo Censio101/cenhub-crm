@@ -1,10 +1,11 @@
 "use client"
 
-import { DownloadIcon, Maximize2Icon, Minimize2Icon } from "lucide-react"
+import { ArrowDownWideNarrowIcon, DownloadIcon, Maximize2Icon, Minimize2Icon } from "lucide-react"
 
 import { LeadSheetActiveFilters } from "@/components/leads/LeadSheetActiveFilters"
 import { LeadSheetCompactDateFilter } from "@/components/leads/LeadSheetCompactDateFilter"
 import {
+  SHEET_CONTROL_ACTIVE,
   SHEET_CONTROL_CLASS,
   SHEET_CONTROL_IDLE,
 } from "@/components/leads/LeadSheetFilterMenu"
@@ -21,6 +22,15 @@ import type { FunnelId } from "@/lib/performance/funnels"
 import type { NamedService } from "@/lib/performance/services"
 import type { DatePreset, DateRange } from "@/lib/performance/types"
 import { cn } from "cn"
+
+/** The overdue filter and sort. Only for clients with time in status switched on. */
+export type OverdueControls = {
+  count: number
+  only: boolean
+  onOnlyChange: (only: boolean) => void
+  first: boolean
+  onFirstChange: (first: boolean) => void
+}
 
 export function LeadSheetFilterBar({
   preset,
@@ -54,6 +64,7 @@ export function LeadSheetFilterBar({
   formSourceOptions = [],
   sheetFormSource = "all",
   onSheetFormSourceChange,
+  overdue,
 }: {
   preset: DatePreset
   range: DateRange
@@ -87,6 +98,7 @@ export function LeadSheetFilterBar({
   formSourceOptions?: readonly string[]
   sheetFormSource?: string | "all"
   onSheetFormSourceChange?: (next: string | "all") => void
+  overdue?: OverdueControls
 }) {
   const { t } = useLanguage()
 
@@ -97,6 +109,7 @@ export function LeadSheetFilterBar({
     onSheetFormSourceChange?.("all")
     onFormFilterChange?.("all")
     onSearchChange("")
+    overdue?.onOnlyChange(false)
     onResetDate()
   }
 
@@ -112,6 +125,34 @@ export function LeadSheetFilterBar({
         onPresetChange={onPresetChange}
         onCustomRange={onCustomRange}
       />
+      {overdue ? (
+        <>
+          <button
+            type="button"
+            aria-pressed={overdue.only}
+            onClick={() => overdue.onOnlyChange(!overdue.only)}
+            className={cn(
+              SHEET_CONTROL_CLASS,
+              "tabular-nums",
+              overdue.only ? SHEET_CONTROL_ACTIVE : SHEET_CONTROL_IDLE
+            )}
+          >
+            {t("followUpOverdueCount", { count: overdue.count })}
+          </button>
+          <button
+            type="button"
+            aria-pressed={overdue.first}
+            onClick={() => overdue.onFirstChange(!overdue.first)}
+            className={cn(
+              SHEET_CONTROL_CLASS,
+              overdue.first ? SHEET_CONTROL_ACTIVE : SHEET_CONTROL_IDLE
+            )}
+          >
+            <ArrowDownWideNarrowIcon className="size-4 text-muted-foreground" aria-hidden />
+            {t("followUpSortOverdue")}
+          </button>
+        </>
+      ) : null}
       <StatusFilterGroups
         counts={statusCounts}
         value={statusFilter}
@@ -194,6 +235,7 @@ export function LeadSheetFilterBar({
       sheetFormSource={sheetFormSource}
       onSheetFormSourceChange={onSheetFormSourceChange}
       showFormSourceFilter={showFormSourceFilter}
+      onClearOverdue={overdue?.only ? () => overdue.onOnlyChange(false) : undefined}
     />
     </div>
   )

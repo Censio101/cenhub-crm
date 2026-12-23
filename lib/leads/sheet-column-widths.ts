@@ -8,6 +8,8 @@ export const SHEET_COL_CELL_PADDING_PX = 28
 /** Dropdown / status cells need at least this width so triggers are not clipped by the next column. */
 export const SHEET_COL_MIN_DROPDOWN = 168
 export const SHEET_COL_MIN_STATUS = 216
+/** Room for the time in status, at its longest ("! 120 d"). */
+export const SHEET_COL_STATUS_PILL = 68
 /** Note / ISO info columns: preview + Add button (matches `LeadSheetNoteCell` max width). */
 export const SHEET_COL_NOTE_MAX = 224
 /** Lead date + optional time (`YYYY-MM-DD HH:mm`) without ellipsis in compact or full text. */

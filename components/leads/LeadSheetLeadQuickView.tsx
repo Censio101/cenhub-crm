@@ -3,9 +3,11 @@
 import { useMemo } from "react"
 import { EyeIcon } from "lucide-react"
 
+import { LeadStatusHistory } from "@/components/follow-up/LeadStatusHistory"
 import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { useActiveOrganization } from "@/hooks/useActiveOrganization"
 import { useCompanyServices } from "@/hooks/useCompanyServices"
 import { columnDisplayLabel } from "@/lib/lead-sheet/column-display-label"
 import type { LeadSheetTemplateColumn } from "@/lib/lead-sheet/types"
@@ -42,6 +44,7 @@ export function LeadSheetLeadQuickView({
 }) {
   const { t } = useLanguage()
   const { enabledServices } = useCompanyServices()
+  const showHistory = Boolean(useActiveOrganization().organization?.followUp)
 
   const rows = useMemo(() => {
     const ctx = { t, enabledServices }
@@ -83,7 +86,8 @@ export function LeadSheetLeadQuickView({
         <div className="border-b border-border px-3 py-2">
           <p className="text-sm font-semibold leading-snug text-foreground">{title}</p>
         </div>
-        <dl className="max-h-[min(22rem,55vh)] overflow-y-auto px-3 py-2">
+        <div className="max-h-[min(22rem,55vh)] overflow-y-auto px-3 py-2">
+        <dl>
           {rows.length === 0 ? (
             <p className="text-xs text-muted-foreground">{t("leadSheetQuickViewEmpty")}</p>
           ) : (
@@ -104,6 +108,15 @@ export function LeadSheetLeadQuickView({
             ))
           )}
         </dl>
+        {showHistory ? (
+          <section className="border-t border-border/60 py-2">
+            <h3 className="mb-1 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+              {t("followUpHistory")}
+            </h3>
+            <LeadStatusHistory leadId={lead.id} />
+          </section>
+        ) : null}
+        </div>
       </PopoverContent>
     </Popover>
   )

@@ -9,16 +9,31 @@ import {
 } from "@/lib/organization-logo"
 import { parseHvidbjergPartner } from "@/lib/hvidbjerg-partner"
 import { parseCplBasis, parseHiddenMetrics } from "@/lib/performance/visible-metrics"
+import { clientFollowUp, type ClientFollowUp } from "@/lib/follow-up/settings"
+import { loadFollowUpSettings } from "@/lib/follow-up/settings-store"
 import { isLocale } from "@/lib/i18n"
 import type { Locale } from "@/lib/i18n/types"
+import { createAdminClient } from "@/lib/supabase/admin"
 
 function preferredLocaleFromProfile(value: string | undefined | null): Locale {
   if (value && isLocale(value)) return value
   return "da"
 }
 
+/** A problem here must never block sign-in; the feature is then simply off. */
+async function followUpFor(organizationId: string | undefined): Promise<ClientFollowUp | null> {
+  if (!organizationId) return null
+  try {
+    return clientFollowUp(await loadFollowUpSettings(createAdminClient(), organizationId))
+  } catch (error) {
+    console.error("GET /api/auth/me: follow-up settings failed:", error)
+    return null
+  }
+}
+
 export async function GET() {
   const ctx = await getSessionContext()
+  const followUp = await followUpFor(ctx.organization?.id)
 
   return NextResponse.json({
     userId: ctx.userId,
@@ -42,6 +57,7 @@ export async function GET() {
           profileComplete: isOrganizationProfileComplete(ctx.organization),
           dashboardHiddenMetrics: parseHiddenMetrics(ctx.organization.dashboard_hidden_metrics),
           dashboardCplBasis: parseCplBasis(ctx.organization.dashboard_cpl_basis),
+          followUp,
         }
       : null,
     isDemoFallback: ctx.isDemoFallback,

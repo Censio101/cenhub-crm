@@ -81,6 +81,29 @@ export function parseLeadDateTime(value: unknown): LeadDateTime | null {
   }
 }
 
+const FULL_TIMESTAMP = /^\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(?:Z|[+-]\d{2}:?\d{2})$/i
+/** Room for a sender whose clock runs slightly ahead of ours. */
+const CLOCK_SLACK_MS = 10 * 60_000
+
+/**
+ * A date sent by a form or webhook. A full timestamp that names its time zone
+ * (`2026-12-23T13:00:00Z`) becomes Danish time; anything else is read as written.
+ *
+ * Some senders label Danish time as UTC. Converting that would place the lead in the future, so
+ * then the written time is kept. Midnight is kept too: it usually means a day without a time.
+ */
+export function parseInboundLeadDateTime(value: unknown, now: Date = new Date()): LeadDateTime | null {
+  const asWritten = parseLeadDateTime(value)
+  const match = typeof value === "string" ? FULL_TIMESTAMP.exec(value.trim()) : null
+  if (!asWritten || !match) return asWritten
+  if (match[1] === "00:00" && Number(match[2] ?? 0) === 0) return asWritten
+
+  const instant = new Date((value as string).trim().replace(" ", "T").replace(/\s+/g, ""))
+  if (Number.isNaN(instant.getTime())) return asWritten
+  if (instant.getTime() > now.getTime() + CLOCK_SLACK_MS) return asWritten
+  return nowLeadDateTime(instant)
+}
+
 /** The current day and time in the CRM's home timezone. */
 export function nowLeadDateTime(now: Date = new Date()): { date: string; time: string } {
   const parts = new Intl.DateTimeFormat("en-CA", {

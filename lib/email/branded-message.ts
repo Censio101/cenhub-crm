@@ -1,3 +1,5 @@
+import type { Locale } from "@/lib/i18n/types"
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -15,9 +17,18 @@ export type BrandedMessageInput = {
   intro: string
   buttonLabel: string
   actionLink: string
+  /** A short list between the text and the button. */
+  rows?: readonly { title: string; detail: string }[]
   footer?: string
+  /** Language of the frame around the message. Danish unless set. */
+  locale?: Locale
   siteUrl: string
   replyTo: string
+}
+
+const FRAME_TEXT: Record<Locale, { sentFrom: string; replyTo: string }> = {
+  da: { sentFrom: "Sendt fra Cenhub CRM", replyTo: "Svar til" },
+  en: { sentFrom: "Sent from Cenhub CRM", replyTo: "Reply to" },
 }
 
 export function renderBrandedMessage(input: BrandedMessageInput): { html: string; text: string } {
@@ -30,9 +41,22 @@ export function renderBrandedMessage(input: BrandedMessageInput): { html: string
     : ""
   const footerText = input.footer?.trim() ? `\n\n${input.footer.trim()}` : ""
   const introHtml = escapeHtml(input.intro).replaceAll("\n", "<br />")
+  const locale = input.locale ?? "da"
+  const frame = FRAME_TEXT[locale]
+  const rows = input.rows ?? []
+  const rowsHtml =
+    rows.length > 0
+      ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;">${rows
+          .map(
+            (row) =>
+              `<tr><td style="padding:10px 0;border-top:1px solid #f0e8df;font-size:15px;line-height:1.4;"><strong style="font-weight:600;">${escapeHtml(row.title)}</strong><br /><span style="font-size:14px;color:#6b7280;">${escapeHtml(row.detail)}</span></td></tr>`
+          )
+          .join("")}</table>`
+      : ""
+  const rowsText = rows.length > 0 ? `\n${rows.map((row) => `\n- ${row.title}: ${row.detail}`).join("")}` : ""
 
   const html = `<!DOCTYPE html>
-<html lang="da">
+<html lang="${locale}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -53,7 +77,7 @@ export function renderBrandedMessage(input: BrandedMessageInput): { html: string
             <tr>
               <td style="padding:28px;">
                 <p style="margin:0 0 14px;font-size:16px;line-height:1.5;">${escapeHtml(input.greeting)},</p>
-                <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#4b5563;">${introHtml}</p>
+                <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#4b5563;">${introHtml}</p>${rowsHtml}
                 <p style="margin:0 0 24px;">
                   <a href="${actionLink}" style="display:inline-block;background:#e4660c;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 20px;border-radius:999px;">
                     ${escapeHtml(input.buttonLabel)}
@@ -68,8 +92,8 @@ export function renderBrandedMessage(input: BrandedMessageInput): { html: string
             <tr>
               <td style="padding:18px 28px 24px;border-top:1px solid #f0e8df;background:#faf8f6;">
                 <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;">
-                  Sendt fra Cenhub CRM · <a href="${siteUrl}" style="color:#e4660c;text-decoration:none;">${siteLabel}</a>
-                  · Svar til <a href="mailto:${replyTo}" style="color:#e4660c;text-decoration:none;">${replyTo}</a>
+                  ${frame.sentFrom} · <a href="${siteUrl}" style="color:#e4660c;text-decoration:none;">${siteLabel}</a>
+                  · ${frame.replyTo} <a href="mailto:${replyTo}" style="color:#e4660c;text-decoration:none;">${replyTo}</a>
                 </p>
               </td>
             </tr>
@@ -82,7 +106,7 @@ export function renderBrandedMessage(input: BrandedMessageInput): { html: string
 
   const text = `${input.greeting},
 
-${input.intro}
+${input.intro}${rowsText}
 
 ${input.buttonLabel}: ${input.actionLink}${footerText}
 

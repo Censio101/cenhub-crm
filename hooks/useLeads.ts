@@ -54,14 +54,15 @@ export type SaveStatus = "idle" | "saving" | "saved" | "error"
 
 /** Applies an edit to a lead; custom fields are merged key by key. */
 function applyPatchToLead(lead: Lead, patch: LeadPatch): Lead {
+  const next: Lead = { ...lead, ...patch }
   if (patch.customFields !== undefined) {
-    return {
-      ...lead,
-      ...patch,
-      customFields: { ...lead.customFields, ...patch.customFields },
-    }
+    next.customFields = { ...lead.customFields, ...patch.customFields }
   }
-  return { ...lead, ...patch }
+  // Time in status restarts at once; the server's own time replaces this when the save returns.
+  if (lead.statusChangedAt && next.status !== lead.status) {
+    next.statusChangedAt = new Date().toISOString()
+  }
+  return next
 }
 
 /** Combines two edits of the same lead (later values win, custom fields merge). */
@@ -380,9 +381,16 @@ export function useLeads(options?: { liveSync?: boolean }) {
   )
 
   const updateLead = useCallback(
-    (id: string, patch: LeadPatch) => {
+    (
+      id: string,
+      patch: LeadPatch,
+      /** Shown until the save returns, never sent (undo puts the old status time back). */
+      shown?: Pick<Lead, "statusChangedAt" | "wonDate">
+    ) => {
       setLeads((current) => {
-        const next = current.map((lead) => (lead.id === id ? applyPatchToLead(lead, patch) : lead))
+        const next = current.map((lead) =>
+          lead.id === id ? { ...applyPatchToLead(lead, patch), ...shown } : lead
+        )
         replaceCachedLeads(next, dataSource)
         return next
       })

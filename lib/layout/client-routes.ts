@@ -1,4 +1,11 @@
-export const CLIENT_ALLOWED_PATHS = ["/", "/leads", "/kunder", "/virksomhed", "/konto"] as const
+export const CLIENT_ALLOWED_PATHS = [
+  "/",
+  "/leads",
+  "/opfolgning",
+  "/kunder",
+  "/virksomhed",
+  "/konto",
+] as const
 
 export function isClientAllowedPath(pathname: string): boolean {
   for (const allowed of CLIENT_ALLOWED_PATHS) {

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { formatLeadDateTime, nowLeadDateTime, parseLeadDateTime } from "@/lib/leads/lead-datetime"
+import {
+  formatLeadDateTime,
+  nowLeadDateTime,
+  parseInboundLeadDateTime,
+  parseLeadDateTime,
+} from "@/lib/leads/lead-datetime"
 
 describe("parseLeadDateTime", () => {
   it.each([
@@ -53,5 +58,27 @@ describe("formatLeadDateTime", () => {
   it("writes the day first, then the time", () => {
     expect(formatLeadDateTime("2026-03-24", "14:30")).toBe("2026-03-24 14:30")
     expect(formatLeadDateTime("2026-03-24")).toBe("2026-03-24")
+  })
+})
+
+describe("parseInboundLeadDateTime", () => {
+  const now = new Date("2026-12-23T13:00:30Z")
+
+  it("turns a timestamp with a time zone into Danish time", () => {
+    expect(parseInboundLeadDateTime("2026-12-23T13:00:00Z", now)).toEqual({ date: "2026-12-23", time: "14:00" })
+    expect(parseInboundLeadDateTime("2026-12-23T14:00:00.000+01:00", now)).toEqual({ date: "2026-12-23", time: "14:00" })
+    // Summer time, and past midnight in Denmark.
+    expect(parseInboundLeadDateTime("2026-07-01T22:30:00Z", now)).toEqual({ date: "2026-07-02", time: "00:30" })
+  })
+
+  it("keeps Danish time that a sender wrongly labels as UTC", () => {
+    expect(parseInboundLeadDateTime("2026-12-23T14:00:00Z", now)).toEqual({ date: "2026-12-23", time: "14:00" })
+  })
+
+  it("reads everything else as written", () => {
+    expect(parseInboundLeadDateTime("2026-12-23 13:00", now)).toEqual({ date: "2026-12-23", time: "13:00" })
+    expect(parseInboundLeadDateTime("2026-12-16T00:00:00Z", now)).toEqual({ date: "2026-12-16", time: "00:00" })
+    expect(parseInboundLeadDateTime("2026-12-16T00:00:00Z 14:30", now)).toEqual({ date: "2026-12-16", time: "14:30" })
+    expect(parseInboundLeadDateTime("not a date", now)).toBeNull()
   })
 })

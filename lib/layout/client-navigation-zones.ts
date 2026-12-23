@@ -1,6 +1,6 @@
 export type NavigationZone = "clientCore" | "clientSettings" | "admin" | "other"
 
-const CLIENT_CORE = new Set(["/", "/leads", "/kunder"])
+const CLIENT_CORE = new Set(["/", "/leads", "/opfolgning", "/kunder"])
 const CLIENT_SETTINGS_PREFIXES = ["/virksomhed", "/konto", "/indstillinger"]
 
 export function getNavigationZone(pathname: string): NavigationZone {

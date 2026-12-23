@@ -16,4 +16,6 @@ Shared pieces already exist. Use them on both pages instead of copying a one-off
 
 Customers do not have a status filter. Their source filter takes that place.
 
+Customers also have no overdue filter, overdue sort or time pill: every customer is a won lead, and closed leads have no timer. The status history in the eye icon does show on both pages.
+
 The customer sheet renders won customers with the same `LeadsTable`, `leadSheet.columns`, sort, and inline-edit rules as the lead sheet. A template change must show up on both pages because both read that column list. Do not give the customer sheet a separate hardcoded column set.

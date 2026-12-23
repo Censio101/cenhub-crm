@@ -100,7 +100,8 @@ export async function middleware(request: NextRequest) {
 
   if (!user && !isPublicPath(pathname) && !pathname.startsWith("/api/")) {
     const loginUrl = new URL("/login", request.url)
-    loginUrl.searchParams.set("next", pathname)
+    // Keep the query too: the reminder email links to the leads page with a filter on.
+    loginUrl.searchParams.set("next", `${pathname}${request.nextUrl.search}`)
     return NextResponse.redirect(loginUrl)
   }
 

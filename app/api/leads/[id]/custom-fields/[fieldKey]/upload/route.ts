@@ -12,6 +12,7 @@ import {
   resolveLeadSheetForOrganization,
 } from "@/lib/db/lead-sheet-repository"
 import type { LeadRow } from "@/lib/db/types"
+import { sendsStatusTime, withStatusTime } from "@/lib/follow-up/lead-response"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { leadAuditActor, recordLeadAuditEvent } from "@/lib/db/lead-audit-repository"
@@ -101,7 +102,11 @@ export async function POST(request: Request, context: Ctx) {
       )
     }
 
-    return NextResponse.json({ lead: leadRowToLead(updated as LeadRow), path })
+    const statusTime = await sendsStatusTime(createAdminClient(), ctx.organization.id)
+    return NextResponse.json({
+      lead: withStatusTime(leadRowToLead(updated as LeadRow), statusTime),
+      path,
+    })
   } catch (error) {
     const orgResponse = organizationErrorResponse(error)
     if (orgResponse.status !== 500) return orgResponse

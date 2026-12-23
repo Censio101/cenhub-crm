@@ -621,13 +621,11 @@ export function CustomersBoard() {
                     })}
                   </span>
                 </div>
-                <div className="min-h-0 flex-1 overflow-auto">
-                  <LeadCardList
-                    leads={shownLeads}
-                    emptyText={customersEmptyText}
-                    onEdit={setEditingLeadId}
-                  />
-                </div>
+                <LeadCardList
+                  leads={shownLeads}
+                  emptyText={customersEmptyText}
+                  onEdit={setEditingLeadId}
+                />
               </div>
             </section>
           </ClientBoardEnter>

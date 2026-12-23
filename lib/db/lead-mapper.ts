@@ -78,6 +78,7 @@ export function leadRowToLead(row: LeadRow): Lead {
     metaFormId: row.meta_form_id ?? undefined,
     metaExtra: row.meta_extra ?? {},
     status: isLeadStatusId(row.status) ? row.status : "new_waiting_call",
+    statusChangedAt: row.status_changed_at ?? null,
     wonDate: row.won_date ?? null,
     salesPrice: row.sales_price,
     profit: row.profit,

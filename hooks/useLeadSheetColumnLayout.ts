@@ -23,6 +23,7 @@ import {
   defaultDisplayMode,
   layoutStorageKey,
   parseStoredDisplayMode,
+  SHEET_COL_STATUS_PILL,
   type SheetDisplayMode,
   type StoredSheetLayout,
 } from "@/lib/leads/sheet-column-widths"
@@ -83,7 +84,10 @@ export function useLeadSheetColumnLayout(input: {
   /** Leadformular filter: narrows columns from each funnel’s webhook field targets. */
   formSourceFilter?: string | "all"
   funnelFormViews?: readonly FunnelFormViewConfig[] | null
+  /** Extra room in the status cell for the time pill. */
+  statusPill?: boolean
 }): LeadSheetColumnLayout {
+  const statusExtra = input.statusPill ? SHEET_COL_STATUS_PILL : 0
   const storageKey = layoutStorageKey(input.organizationId ?? "local", input.page)
   const columnCount = input.columns.length
   const [saved, setSaved] = useState<SavedLayout>(
@@ -134,12 +138,13 @@ export function useLeadSheetColumnLayout(input: {
 
   const widthForColumn = useCallback(
     (col: LeadSheetTemplateColumn) => {
+      const extra = col.kind === "builtin" && col.builtinKey === "status" ? statusExtra : 0
       if (displayMode === "full" && fittedWidths) {
-        return fittedWidths[col.id] ?? defaultColumnWidth(col)
+        return (fittedWidths[col.id] ?? defaultColumnWidth(col)) + extra
       }
-      return defaultColumnWidth(col)
+      return defaultColumnWidth(col) + extra
     },
-    [displayMode, fittedWidths]
+    [displayMode, fittedWidths, statusExtra]
   )
 
   const stickyLeftPx = useCallback(

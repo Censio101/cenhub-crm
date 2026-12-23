@@ -65,6 +65,8 @@ export type Lead = {
   metaFormId?: string
   metaExtra?: Record<string, string>
   status: LeadStatusId
+  /** Last status change. Only sent to clients with time in status switched on. */
+  statusChangedAt?: string | null
   /** Set when status becomes won; read-only on the client sheet. */
   wonDate?: string | null
   salesPrice: number | null

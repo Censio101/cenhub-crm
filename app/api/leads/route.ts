@@ -12,6 +12,7 @@ import {
 import { resolveClientDashboardSheet } from "@/lib/db/lead-sheet-repository"
 import { getOrganizationServiceAliasMap } from "@/lib/db/service-aliases-repository"
 import { resolveOrganizationServices } from "@/lib/db/services-repository"
+import { sendsStatusTime, withStatusTime } from "@/lib/follow-up/lead-response"
 import { applyLeadServicePatch } from "@/lib/leads/apply-lead-service-patch"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { stripHiddenCustomFields } from "@/lib/lead-sheet/client-visibility"
@@ -45,14 +46,17 @@ export async function GET() {
         ? createAdminClient()
         : await createClient()
 
-    const [allLeads, { hiddenCustomKeys, visible }] = await Promise.all([
+    const [allLeads, { hiddenCustomKeys, visible }, statusTime] = await Promise.all([
       listLeadsForOrganization(supabase, ctx.organization.id),
       resolveClientDashboardSheet(supabase, ctx.organization.id, {
         censioAdmin: ctx.role === "censio_admin",
       }),
+      sendsStatusTime(createAdminClient(), ctx.organization.id),
     ])
     // Values of hidden custom columns never leave the server.
-    const leads = allLeads.map((lead) => stripHiddenCustomFields(lead, hiddenCustomKeys))
+    const leads = allLeads.map((lead) =>
+      withStatusTime(stripHiddenCustomFields(lead, hiddenCustomKeys), statusTime)
+    )
 
     return NextResponse.json({
       leads,
@@ -118,9 +122,10 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient()
-    const [services, serviceAliasMap] = await Promise.all([
+    const [services, serviceAliasMap, statusTime] = await Promise.all([
       resolveOrganizationServices(admin, ctx.organization.id),
       getOrganizationServiceAliasMap(admin, ctx.organization.id),
+      sendsStatusTime(admin, ctx.organization.id),
     ])
     const servicePatch = applyLeadServicePatch(
       {
@@ -147,7 +152,7 @@ export async function POST(request: Request) {
       audit: leadAuditActor(ctx),
     })
     return NextResponse.json({
-      lead: stripHiddenCustomFields(lead, hiddenCustomKeys),
+      lead: withStatusTime(stripHiddenCustomFields(lead, hiddenCustomKeys), statusTime),
       source: "supabase",
     })
   } catch (error) {

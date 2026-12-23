@@ -4,7 +4,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { Suspense, useEffect, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { ContactRoundIcon, LayoutDashboardIcon, UsersIcon } from "lucide-react"
+import { ContactRoundIcon, HourglassIcon, LayoutDashboardIcon, UsersIcon } from "lucide-react"
 
 import { ClientLogoMark } from "@/components/organization/ClientLogoMark"
 import { DashboardLocaleSwitcher } from "@/components/i18n/DashboardLocaleSwitcher"
@@ -31,6 +31,7 @@ import { cn } from "cn"
 const CLIENT_NAV = [
   { href: "/", labelKey: "navDashboard" as const, icon: LayoutDashboardIcon },
   { href: "/leads", labelKey: "navLeads" as const, icon: ContactRoundIcon },
+  { href: "/opfolgning", labelKey: "navFollowUp" as const, icon: HourglassIcon },
   { href: "/kunder", labelKey: "navCustomers" as const, icon: UsersIcon },
 ] as const
 
@@ -86,11 +87,16 @@ export function AppTopbarShell() {
     !resolvingActiveClient &&
     (isClientRole || (role === "censio_admin" && organization !== null))
 
+  // Switched on per client by a Censio admin. The page itself checks this on the server.
+  const showFollowUpPage = organization?.followUp?.showPage === true
+
   const navItems =
     !sessionReady || !signedIn || onAdminPath
       ? []
       : showClientDashboardNav
-        ? CLIENT_NAV.map((item) => ({
+        ? CLIENT_NAV.filter(
+            (item) => item.href !== "/opfolgning" || showFollowUpPage
+          ).map((item) => ({
             href: item.href,
             label: t(item.labelKey),
             icon: item.icon,
@@ -118,10 +124,11 @@ export function AppTopbarShell() {
     if (!showClientDashboardNav) return
     router.prefetch("/")
     router.prefetch("/leads")
+    if (showFollowUpPage) router.prefetch("/opfolgning")
     router.prefetch("/kunder")
     router.prefetch("/virksomhed")
     router.prefetch("/konto")
-  }, [router, showClientDashboardNav])
+  }, [router, showClientDashboardNav, showFollowUpPage])
 
   const homeHref = isAdmin && isClientManagePath(pathname)
     ? "/admin/clients"
