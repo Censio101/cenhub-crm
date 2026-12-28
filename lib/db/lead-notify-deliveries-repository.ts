@@ -15,9 +15,17 @@ export type LeadNotifySkipReason =
   | "stepped_form_disabled"
   | "step_merge"
   | "outbound_blocked"
+  | "invalid_email"
+  | "already_sent"
+  | "recent_email"
+  | "not_new"
+
+/** `client`: the new-lead notification. `lead`: the welcome email to the lead. */
+export type LeadEmailKind = "client" | "lead"
 
 export type LeadNotifyDeliveryRow = {
   id: string
+  kind: LeadEmailKind
   organization_id: string
   lead_id: string | null
   funnel_id: string | null
@@ -32,6 +40,8 @@ export type LeadNotifyDeliveryRow = {
 }
 
 export type RecordLeadNotifyDeliveryInput = {
+  /** The client notification unless set. */
+  kind?: LeadEmailKind
   organizationId: string
   leadId?: string | null
   funnelId?: string | null
@@ -71,6 +81,7 @@ export function leadNotifyRetentionCutoff(now = new Date()): string {
 function mapDeliveryRow(row: Record<string, unknown>): LeadNotifyDeliveryRow {
   return {
     id: row.id as string,
+    kind: row.kind === "lead" ? "lead" : "client",
     organization_id: row.organization_id as string,
     lead_id: (row.lead_id as string | null) ?? null,
     funnel_id: (row.funnel_id as string | null) ?? null,
@@ -86,7 +97,7 @@ function mapDeliveryRow(row: Record<string, unknown>): LeadNotifyDeliveryRow {
 }
 
 const DELIVERY_COLUMNS =
-  "id, organization_id, lead_id, funnel_id, funnel_name, lead_name, recipients, status, skip_reason, error_message, mailgun_message_id, created_at"
+  "id, kind, organization_id, lead_id, funnel_id, funnel_name, lead_name, recipients, status, skip_reason, error_message, mailgun_message_id, created_at"
 
 /** Best-effort insert; drops rows older than {@link LEAD_NOTIFY_DELIVERY_RETENTION_DAYS}. */
 export async function recordLeadNotifyDelivery(
@@ -95,6 +106,7 @@ export async function recordLeadNotifyDelivery(
 ): Promise<void> {
   try {
     const row = {
+      kind: input.kind ?? "client",
       organization_id: input.organizationId,
       lead_id: input.leadId ?? null,
       funnel_id: input.funnelId ?? null,

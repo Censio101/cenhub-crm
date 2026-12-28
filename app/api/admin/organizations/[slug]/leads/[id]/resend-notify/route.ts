@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 
 type RouteContext = { params: Promise<{ slug: string; id: string }> }
 
-export async function POST(_request: Request, context: RouteContext) {
+export async function POST(request: Request, context: RouteContext) {
   try {
     await requireCensioAdmin()
     const { slug, id } = await context.params
@@ -17,9 +17,14 @@ export async function POST(_request: Request, context: RouteContext) {
       return NextResponse.json({ error: "Organization not found" }, { status: 404 })
     }
 
-    const result = await resendLeadNotificationEmail(admin, organization.id, id)
+    const body = (await request.json().catch(() => null)) as { kind?: unknown } | null
+    const kind = body?.kind === "lead" ? "lead" : "client"
+    const result = await resendLeadNotificationEmail(admin, organization.id, id, kind)
     if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: 400 })
+      return NextResponse.json(
+        { error: result.error, skipReason: result.skipReason ?? null },
+        { status: 400 }
+      )
     }
 
     return NextResponse.json({ ok: true })

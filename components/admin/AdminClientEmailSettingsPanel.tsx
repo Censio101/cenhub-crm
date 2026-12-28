@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { HistoryIcon, Loader2Icon, Settings2Icon, XIcon } from "lucide-react"
+import dynamic from "next/dynamic"
+import { BuildingIcon, HistoryIcon, Loader2Icon, UserIcon, XIcon } from "lucide-react"
 
 import { AdminPillTabs } from "@/components/admin/AdminPillTabs"
 import { LeadNotifyRecipientsEditor } from "@/components/admin/LeadNotifyRecipientsEditor"
@@ -14,6 +15,17 @@ import { useLanguage } from "@/components/i18n/LanguageProvider"
 import { Button } from "@/components/ui/button"
 import { useAsyncEffect } from "@/lib/react/use-async-effect"
 import { cn } from "cn"
+
+/** The text editor is only downloaded when this tab is opened. */
+const LeadWelcomeEmailTab = dynamic(
+  () => import("@/components/admin/LeadWelcomeEmailTab").then((mod) => mod.LeadWelcomeEmailTab),
+  {
+    ssr: false,
+    loading: () => <div className="skeleton-shimmer h-[34rem] rounded-2xl" aria-hidden="true" />,
+  }
+)
+
+type EmailTab = "client" | "lead" | "history"
 
 type EmailColumn = {
   key: string
@@ -30,6 +42,7 @@ type FunnelRow = {
 
 type DeliveryRow = {
   id: string
+  kind: "client" | "lead"
   leadId: string | null
   funnelName: string | null
   leadName: string
@@ -140,7 +153,6 @@ export function AdminClientEmailSettingsPanel() {
   const [notifyIntroTemplate, setNotifyIntroTemplate] = useState("")
   const [notifyClosingTemplate, setNotifyClosingTemplate] = useState("")
   const [includedKeys, setIncludedKeys] = useState<string[]>([])
-  const [mailgunApiKey, setMailgunApiKey] = useState("")
   const [mailgunDomain, setMailgunDomain] = useState("")
   const [mailgunApiBase, setMailgunApiBase] = useState("https://api.mailgun.net")
   const [mailFrom, setMailFrom] = useState("")
@@ -168,7 +180,9 @@ export function AdminClientEmailSettingsPanel() {
   const [webhooksOpen, setWebhooksOpen] = useState(false)
   const [webhooksDraft, setWebhooksDraft] = useState<string[]>([])
   const [removeFunnelTarget, setRemoveFunnelTarget] = useState<FunnelRow | null>(null)
-  const [emailTab, setEmailTab] = useState<"settings" | "history">("settings")
+  const [emailTab, setEmailTab] = useState<EmailTab>("client")
+  /** Stays mounted once opened, so unsaved text survives a look at another tab. */
+  const [leadTabOpened, setLeadTabOpened] = useState(false)
   const emailTabBarRef = useRef<HTMLDivElement>(null)
   const [deliveries, setDeliveries] = useState<DeliveryRow[]>([])
   const [deliveriesError, setDeliveriesError] = useState<string | null>(null)
@@ -176,9 +190,10 @@ export function AdminClientEmailSettingsPanel() {
   const [deliveriesTotal, setDeliveriesTotal] = useState(0)
   const [deliveriesTotalPages, setDeliveriesTotalPages] = useState(1)
   const [deliveriesLoading, setDeliveriesLoading] = useState(false)
-  const [resendingLeadId, setResendingLeadId] = useState<string | null>(null)
+  const [resendingRowId, setResendingRowId] = useState<string | null>(null)
   const [savingRecipients, setSavingRecipients] = useState(false)
   const [savingMaster, setSavingMaster] = useState(false)
+  const [savingMailgun, setSavingMailgun] = useState(false)
   const [recipientsSavedFlash, setRecipientsSavedFlash] = useState(false)
 
   const recipientsBaselineRef = useRef<{
@@ -245,6 +260,13 @@ export function AdminClientEmailSettingsPanel() {
     setNotifyIntroTemplate(settings.notifyIntroTemplate)
     setNotifyClosingTemplate(settings.notifyClosingTemplate)
     setIncludedKeys(settings.notifyIncludedColumnKeys)
+    setFunnels(settings.funnels)
+    setEmailColumns(settings.emailColumns)
+    setPreview(settings.emailPreview)
+    applyMailSettings(settings)
+  }
+
+  function applyMailSettings(settings: SettingsDto) {
     setMailgunDomain(settings.mailgunDomain)
     setMailgunApiBase(settings.mailgunApiBase || "https://api.mailgun.net")
     setMailFrom(settings.mailFrom)
@@ -256,10 +278,6 @@ export function AdminClientEmailSettingsPanel() {
     setWorkspaceMailFrom(settings.workspaceMailFrom)
     setWorkspaceMailFromName(settings.workspaceMailFromName)
     setMailgunMode(settings.orgMailConfigured ? "organization" : "workspace")
-    setFunnels(settings.funnels)
-    setEmailColumns(settings.emailColumns)
-    setPreview(settings.emailPreview)
-    setMailgunApiKey("")
   }
 
   async function loadDeliveries(page = deliveriesPage) {
@@ -273,6 +291,7 @@ export function AdminClientEmailSettingsPanel() {
       const data = (await response.json()) as {
         deliveries?: {
           id: string
+          kind?: DeliveryRow["kind"]
           lead_id: string | null
           funnel_name: string | null
           lead_name: string
@@ -292,6 +311,7 @@ export function AdminClientEmailSettingsPanel() {
       setDeliveries(
         (data.deliveries ?? []).map((row) => ({
           id: row.id,
+          kind: row.kind === "lead" ? "lead" : "client",
           leadId: row.lead_id,
           funnelName: row.funnel_name,
           leadName: row.lead_name,
@@ -395,10 +415,17 @@ export function AdminClientEmailSettingsPanel() {
   function deliveryDetail(row: DeliveryRow): string {
     if (row.status === "failed") return row.errorMessage ?? "—"
     if (row.status === "sent" && row.mailgunMessageId) return row.mailgunMessageId
-    if (row.skipReason) {
-      switch (row.skipReason) {
+    return row.skipReason ? skipReasonLabel(row.skipReason, row.kind) : "—"
+  }
+
+  function skipReasonLabel(reason: string, kind: DeliveryRow["kind"]): string {
+      switch (reason) {
         case "notify_disabled":
-          return t("clientEmailDeliverySkip_notify_disabled")
+          return t(
+            kind === "lead"
+              ? "clientEmailDeliverySkip_welcome_disabled"
+              : "clientEmailDeliverySkip_notify_disabled"
+          )
         case "funnel_not_selected":
           return t("clientEmailDeliverySkip_funnel_not_selected")
         case "no_recipients":
@@ -413,11 +440,19 @@ export function AdminClientEmailSettingsPanel() {
           return t("clientEmailDeliverySkip_stepped_form_disabled")
         case "step_merge":
           return t("clientEmailDeliverySkip_step_merge")
+        case "outbound_blocked":
+          return t("clientEmailDeliverySkip_outbound_blocked")
+        case "invalid_email":
+          return t("clientEmailDeliverySkip_invalid_email")
+        case "already_sent":
+          return t("clientEmailDeliverySkip_already_sent")
+        case "recent_email":
+          return t("clientEmailDeliverySkip_recent_email")
+        case "not_new":
+          return t("clientEmailDeliverySkip_not_new")
         default:
-          return row.skipReason
+          return reason
       }
-    }
-    return "—"
   }
 
   function deliveryStatusLabel(status: DeliveryRow["status"]): string {
@@ -522,21 +557,6 @@ export function AdminClientEmailSettingsPanel() {
         notifyClosingTemplate,
         notifyIncludedColumnKeys: includedKeys,
         notifyFunnelIds,
-        ...(mailgunMode === "workspace"
-          ? {
-              mailgunApiKey: null,
-              mailgunDomain: "",
-              mailgunApiBase: "https://api.mailgun.net",
-              mailFrom: "",
-              mailFromName: "",
-            }
-          : {
-              mailgunApiKey: mailgunApiKey.trim() || undefined,
-              mailgunDomain,
-              mailgunApiBase,
-              mailFrom,
-              mailFromName,
-            }),
       })
       applySettings(settings)
       setNotice(t("clientEmailSaved"))
@@ -547,25 +567,39 @@ export function AdminClientEmailSettingsPanel() {
     }
   }
 
-  async function resendLeadNotify(leadId: string) {
-    setResendingLeadId(leadId)
+  async function resendEmail(row: DeliveryRow) {
+    const { leadId, kind } = row
+    if (!leadId) return
+    setResendingRowId(row.id)
     setError(null)
     setNotice(null)
     try {
       const response = await fetch(
         `/api/admin/organizations/${slug}/leads/${leadId}/resend-notify`,
-        { method: "POST" }
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind }),
+        }
       )
-      const data = (await response.json()) as { error?: string }
-      if (!response.ok) throw new Error(data.error ?? t("clientEmailDeliveryResendError"))
-      setNotice(t("clientEmailDeliveryResendOk"))
+      const data = (await response.json()) as { error?: string; skipReason?: string | null }
+      if (!response.ok) {
+        // A refused welcome email is also a new line in the history.
+        if (kind === "lead") await loadDeliveries(deliveriesPage)
+        throw new Error(
+          data.skipReason
+            ? skipReasonLabel(data.skipReason, kind)
+            : (data.error ?? t("clientEmailDeliveryResendError"))
+        )
+      }
+      setNotice(t(kind === "lead" ? "welcomeEmailResendOk" : "clientEmailDeliveryResendOk"))
       await loadDeliveries(deliveriesPage)
     } catch (resendError) {
       setError(
         resendError instanceof Error ? resendError.message : t("clientEmailDeliveryResendError")
       )
     } finally {
-      setResendingLeadId(null)
+      setResendingRowId(null)
     }
   }
 
@@ -635,16 +669,37 @@ export function AdminClientEmailSettingsPanel() {
     setMailgunModalOpen(true)
   }
 
-  function applyMailgunModal() {
-    setMailgunMode(mailgunModalMode)
-    if (mailgunModalMode === "organization") {
-      setMailgunDomain(mailgunModalDomain)
-      if (mailgunModalApiKey.trim()) setMailgunApiKey(mailgunModalApiKey)
-      setMailgunApiBase(mailgunModalApiBase)
-      setMailFrom(mailgunModalFrom)
-      setMailFromName(mailgunModalFromName)
+  /** Saved at once: both emails use this sender, and each has its own Save button. */
+  async function applyMailgunModal() {
+    if (savingMailgun) return
+    setSavingMailgun(true)
+    setError(null)
+    try {
+      const settings = await patchEmailSettings(
+        mailgunModalMode === "workspace"
+          ? {
+              mailgunApiKey: null,
+              mailgunDomain: "",
+              mailgunApiBase: "https://api.mailgun.net",
+              mailFrom: "",
+              mailFromName: "",
+            }
+          : {
+              mailgunApiKey: mailgunModalApiKey.trim() || undefined,
+              mailgunDomain: mailgunModalDomain,
+              mailgunApiBase: mailgunModalApiBase,
+              mailFrom: mailgunModalFrom,
+              mailFromName: mailgunModalFromName,
+            }
+      )
+      applyMailSettings(settings)
+      setMailgunModalOpen(false)
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : t("clientEmailSaveError"))
+      setMailgunModalOpen(false)
+    } finally {
+      setSavingMailgun(false)
     }
-    setMailgunModalOpen(false)
   }
 
   const mailgunUsesWorkspace = mailgunMode === "workspace"
@@ -661,9 +716,10 @@ export function AdminClientEmailSettingsPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- debounced autosave for recipient fields only
   }, [usePrimaryContact, extraNotifyEmails, ccNotifyEmails, loading, leadNotifyEnabled])
 
-  function selectEmailTab(next: "settings" | "history") {
+  function selectEmailTab(next: EmailTab) {
     const before = emailTabBarRef.current?.getBoundingClientRect().top ?? 0
     setEmailTab(next)
+    if (next === "lead") setLeadTabOpened(true)
     requestAnimationFrame(() => {
       const bar = emailTabBarRef.current
       if (!bar) return
@@ -690,24 +746,65 @@ export function AdminClientEmailSettingsPanel() {
           </p>
         ) : null}
 
+        {loading ? (
+          <div className="skeleton-shimmer h-20 rounded-2xl" aria-hidden="true" />
+        ) : (
+      <section
+        className={cn(
+          adminSectionCardClass,
+          "flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
+        )}
+      >
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-foreground">{t("clientEmailMailgunFromLabel")}</p>
+          <p className="mt-0.5 truncate text-sm text-muted-foreground">
+            {activeFromName ? `${activeFromName} · ` : ""}
+            {activeFromEmail || "—"}
+            {mailgunUsesWorkspace
+              ? ` · ${t("clientEmailMailgunPillCensio")}`
+              : ` · ${t("clientEmailMailgunPillClient")}`}
+          </p>
+          {mailgunNotReady ? (
+            <p className="mt-2 text-xs text-amber-800">{t("clientEmailMailgunWorkspaceMissing")}</p>
+          ) : null}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={cn(adminOutlineButtonClass, "shrink-0 self-start")}
+          onClick={openMailgunModal}
+        >
+          {t("clientEmailMailgunChange")}
+        </Button>
+      </section>
+        )}
+
         <div ref={emailTabBarRef}>
           <AdminPillTabs
             value={emailTab}
             onChange={selectEmailTab}
             options={[
-              { id: "settings", label: t("clientEmailTabSettings"), icon: Settings2Icon },
+              { id: "client", label: t("clientEmailTabSettings"), icon: BuildingIcon },
+              { id: "lead", label: t("clientEmailTabLead"), icon: UserIcon },
               { id: "history", label: t("clientEmailTabHistory"), icon: HistoryIcon },
             ]}
           />
         </div>
       </header>
 
-      {loading ? (
+      {leadTabOpened ? (
+        <div hidden={emailTab !== "lead"}>
+          <LeadWelcomeEmailTab key={slug} slug={slug} />
+        </div>
+      ) : null}
+
+      {emailTab === "lead" ? null : loading ? (
         <>
           <p className="sr-only">{t("loading")}</p>
           <EmailSettingsPanelSkeleton />
         </>
-      ) : emailTab === "settings" ? (
+      ) : emailTab === "client" ? (
         <>
       <section className={cn(adminSectionCardClass, "px-5 py-4 sm:px-6")}>
         <div className="flex items-center justify-between gap-4">
@@ -759,36 +856,6 @@ export function AdminClientEmailSettingsPanel() {
         </section>
       ) : (
         <>
-      <section
-        className={cn(
-          adminSectionCardClass,
-          "flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
-        )}
-      >
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-foreground">{t("clientEmailMailgunFromLabel")}</p>
-          <p className="mt-0.5 truncate text-sm text-muted-foreground">
-            {activeFromName ? `${activeFromName} · ` : ""}
-            {activeFromEmail || "—"}
-            {mailgunUsesWorkspace
-              ? ` · ${t("clientEmailMailgunPillCensio")}`
-              : ` · ${t("clientEmailMailgunPillClient")}`}
-          </p>
-          {mailgunNotReady ? (
-            <p className="mt-2 text-xs text-amber-800">{t("clientEmailMailgunWorkspaceMissing")}</p>
-          ) : null}
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className={cn(adminOutlineButtonClass, "shrink-0 self-start")}
-          onClick={openMailgunModal}
-        >
-          {t("clientEmailMailgunChange")}
-        </Button>
-      </section>
-
       <section className={cn(adminSectionCardClass, "space-y-3 p-5")}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -989,8 +1056,18 @@ export function AdminClientEmailSettingsPanel() {
                             {formatDeliveryTime(row.createdAt)}
                           </time>
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-foreground">
-                              {row.leadName.trim() || "—"}
+                            <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+                              <span className="truncate">{row.leadName.trim() || "—"}</span>
+                              <span
+                                className={cn(
+                                  "shrink-0 rounded-full px-2 py-0.5 text-[11px]",
+                                  row.kind === "lead"
+                                    ? "bg-primary/10 text-primary"
+                                    : "bg-[#f3ebe3] text-muted-foreground"
+                                )}
+                              >
+                                {t(row.kind === "lead" ? "clientEmailTabLead" : "clientEmailTabSettings")}
+                              </span>
                             </p>
                             <p className="mt-0.5 truncate text-xs text-muted-foreground">
                               {[
@@ -1034,10 +1111,10 @@ export function AdminClientEmailSettingsPanel() {
                               <button
                                 type="button"
                                 className="text-xs font-medium text-primary hover:underline disabled:opacity-50"
-                                disabled={resendingLeadId === row.leadId}
-                                onClick={() => void resendLeadNotify(row.leadId!)}
+                                disabled={resendingRowId !== null}
+                                onClick={() => void resendEmail(row)}
                               >
-                                {resendingLeadId === row.leadId
+                                {resendingRowId === row.id
                                   ? t("loading")
                                   : t("clientEmailDeliveryResend")}
                               </button>
@@ -1090,7 +1167,7 @@ export function AdminClientEmailSettingsPanel() {
               <Button type="button" variant="ghost" onClick={() => setMailgunModalOpen(false)}>
                 {t("leadSheetCancel")}
               </Button>
-              <Button type="button" onClick={applyMailgunModal}>
+              <Button type="button" disabled={savingMailgun} onClick={() => void applyMailgunModal()}>
                 {t("clientEmailMailgunModalApply")}
               </Button>
             </>

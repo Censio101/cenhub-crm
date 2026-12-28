@@ -267,13 +267,13 @@ export function AdminClientLayout({ children }: { children: ReactNode }) {
               : isLeadSheet ||
                   isFunnels ||
                   section === "import" ||
+                  section === "email" ||
                   section === "access-log" ||
                   section === "follow-up"
                 ? heroWidthClass
                 : isIndustries ||
                     section === "services" ||
-                    section === "company" ||
-                    section === "email"
+                    section === "company"
                   ? cn(contentWidthClass, "max-w-4xl")
                   : contentWidthClass
         }

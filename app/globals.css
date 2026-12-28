@@ -760,3 +760,32 @@
     color-scheme: light;
   }
 }
+
+/* The welcome email editor shows text roughly the way the email does. */
+.welcome-editor > * + * {
+  margin-top: 0.85em;
+}
+
+.welcome-editor h2 {
+  font-size: 1.3em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.welcome-editor ul,
+.welcome-editor ol {
+  padding-left: 1.5em;
+}
+
+.welcome-editor ul {
+  list-style: disc;
+}
+
+.welcome-editor ol {
+  list-style: decimal;
+}
+
+.welcome-editor a {
+  color: #1d4ed8;
+  text-decoration: underline;
+}

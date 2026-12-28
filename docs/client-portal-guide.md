@@ -289,3 +289,12 @@ Per client, switched on by a Censio admin at `/admin/clients/{slug}/follow-up`. 
 - **Baseline events** mean the real start is unknown (leads from before migration 100, or entered more than a day late). They are left out of all averages.
 - **Follow-up page:** `/opfolgning`. The page and `/api/follow-up` both check the switch on the server.
 - **Reminder email:** `/api/cron/follow-up-reminders`, hourly. One email per client per Danish workday; `followup_reminder_log` is claimed before sending, so it can never go out twice.
+
+## Welcome email to new leads
+
+Per client, off by default. Censio admins write it at `/admin/clients/{slug}/email` under "To the lead".
+
+- **Sending:** `lib/leads/send-lead-welcome.ts`, called by the funnel webhook after the lead is saved. Only webhook leads get it: not imports, leads added by hand, or Meta instant form leads that never pass through a webhook. Multi-step forms send it when the form is finished.
+- **Once per lead:** `claim_lead_welcome_send()` claims a row in `lead_welcome_sends` before anything is sent. It also allows one email per address per client in 24 hours, because the forms are public. Do not use the email history for this; it is trimmed after 7 days.
+- **Content:** `lib/email/lead-welcome-email.ts` stores structured content, never HTML, and builds both the preview and the email. A new format must be added there and in `LeadWelcomeEditor.tsx`.
+- **Staging and local** never send email. Use "Send test email" in production to see the real one.

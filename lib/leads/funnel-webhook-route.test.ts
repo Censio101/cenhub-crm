@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 const mocks = vi.hoisted(() => ({
   createLead: vi.fn(),
   findLeadIdByLegacyId: vi.fn(),
+  getLeadById: vi.fn(),
+  sendLeadWelcomeEmail: vi.fn(),
   resolveLeadSheetForOrganization: vi.fn(),
   listCustomFieldDefs: vi.fn(),
   resolveOrganizationServices: vi.fn(),
@@ -34,6 +36,11 @@ vi.mock("@/lib/db/lead-funnels-repository", () => ({
 vi.mock("@/lib/db/leads-repository", () => ({
   createLead: mocks.createLead,
   findLeadIdByLegacyId: mocks.findLeadIdByLegacyId,
+  getLeadById: mocks.getLeadById,
+}))
+vi.mock("@/lib/leads/send-lead-welcome", async (original) => ({
+  isFormFinished: (await original<typeof import("@/lib/leads/send-lead-welcome")>()).isFormFinished,
+  sendLeadWelcomeEmail: mocks.sendLeadWelcomeEmail,
 }))
 vi.mock("@/lib/db/services-repository", () => ({
   resolveOrganizationServices: mocks.resolveOrganizationServices,
@@ -420,5 +427,35 @@ describe("funnel webhook data format", () => {
     expect(res.status).toBe(422)
     expect(mocks.createLead).not.toHaveBeenCalled()
     expect(mocks.funnel.field_mapping).toEqual(mapping)
+  })
+})
+
+describe("welcome email to the lead", () => {
+  const partialSteps = {
+    template: { id: "t1", formPartialSteps: true, formStepsColumn: false, formStepsTotal: null },
+    columns: [],
+  }
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+  it("is sent for a new lead, but not for a repeated submit", async () => {
+    await post({ ...base, externalId: "w1" })
+    await settle()
+    expect(mocks.sendLeadWelcomeEmail).toHaveBeenCalledTimes(1)
+    expect(mocks.sendLeadWelcomeEmail.mock.calls[0][1]).toMatchObject({
+      organizationId: "org1",
+      funnelId: "f1",
+    })
+    mocks.findLeadIdByLegacyId.mockResolvedValue("lead-1")
+    await post({ ...base, externalId: "w1" })
+    await settle()
+    expect(mocks.sendLeadWelcomeEmail).toHaveBeenCalledTimes(1)
+  })
+
+  it("waits until a multi-step form is finished", async () => {
+    mocks.resolveLeadSheetForOrganization.mockResolvedValue(partialSteps)
+    mocks.createLead.mockResolvedValue({ id: "lead-1", formStatus: "partial" })
+    await post({ ...base, status: "partial", externalId: "w2" })
+    await settle()
+    expect(mocks.sendLeadWelcomeEmail).not.toHaveBeenCalled()
   })
 })

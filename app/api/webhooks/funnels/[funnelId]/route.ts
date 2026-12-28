@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 
-import { createLead, findLeadIdByLegacyId } from "@/lib/db/leads-repository"
+import { createLead, findLeadIdByLegacyId, getLeadById } from "@/lib/db/leads-repository"
 import { clampFormSteps, parseFormStepsTotal, sheetHasPartialSteps } from "@/lib/lead-sheet/form-steps"
 import { mergeFunnelStepIntoExistingLead } from "@/lib/leads/funnel-webhook-step-merge"
 import { getOrganizationById } from "@/lib/db/organizations-repository"
@@ -13,6 +13,7 @@ import {
 import { resolveLeadSheetForOrganization } from "@/lib/db/lead-sheet-repository"
 import { buildWebhookLeadSheetInfo } from "@/lib/lead-sheet/webhook-spec"
 import { customFieldDefsForFunnel } from "@/lib/lead-sheet/webhook-fields"
+import type { Lead } from "@/lib/leads"
 import type { FieldMapping } from "@/lib/leads/inbound-payload"
 import { getOrganizationServiceAliasMap } from "@/lib/db/service-aliases-repository"
 import { resolveOrganizationServices } from "@/lib/db/services-repository"
@@ -27,6 +28,7 @@ import {
   metaLeadgenLegacyId,
 } from "@/lib/leads/funnel-webhook-meta-merge"
 import { applyFunnelDefaultSegment } from "@/lib/leads/funnel-default-segment"
+import { isFormFinished, sendLeadWelcomeEmail } from "@/lib/leads/send-lead-welcome"
 import { funnelSheetSourceLabel } from "@/lib/funnels/funnel-sheet-source-label"
 import { serviceIdsEditorFromSheet } from "@/lib/lead-sheet/service-ids-editor"
 import { buildInboundLead, parseInbound } from "@/lib/leads/process-inbound"
@@ -144,6 +146,22 @@ export async function POST(request: Request, context: RouteContext) {
     let { lead, warnings } = built
     lead = applyFunnelDefaultSegment(lead, funnel)
 
+    // The welcome email to the lead itself. For a lead that already existed it is read again, so
+    // it has everything the form sent. The database makes sure a lead gets it only once.
+    function sendWelcomeAfterResponse(target: Lead | string) {
+      runAfterResponse(async () => {
+        const welcomeLead =
+          typeof target === "string" ? await getLeadById(admin, organizationId, target) : target
+        if (!welcomeLead || !isFormFinished(welcomeLead, formStepsTotal)) return
+        await sendLeadWelcomeEmail(admin, {
+          organizationId,
+          funnelId: funnel.id,
+          funnelName: funnel.name,
+          lead: welcomeLead,
+        })
+      })
+    }
+
     // The same lead arrived again. A stepped form's later steps are merged into it; anything
     // else is a retry or double submit and changes nothing.
     async function respondToExisting(leadId: string) {
@@ -168,6 +186,7 @@ export async function POST(request: Request, context: RouteContext) {
             skipReason: "step_merge",
           })
         )
+        sendWelcomeAfterResponse(leadId)
         return NextResponse.json({ ok: true, leadId, updated }, { status: 200 })
       }
       runAfterResponse(() =>
@@ -230,6 +249,8 @@ export async function POST(request: Request, context: RouteContext) {
             skipReason: "duplicate_lead",
           })
         )
+        // Meta delivered this lead first; it still came in through this webhook too.
+        sendWelcomeAfterResponse(existingMetaLeadId)
         return duplicateResponse(existingMetaLeadId)
       }
     }
@@ -250,6 +271,8 @@ export async function POST(request: Request, context: RouteContext) {
       }
       throw insertError
     }
+
+    sendWelcomeAfterResponse(created)
 
     const notifyContext = {
       organizationId: funnel.organization_id,
