@@ -1205,7 +1205,7 @@ const daMessages = {
   metaCapiStatusFailed: "Fejlet",
   metaCapiStatusSkipped: "Sprunget over",
   metaCapiStatusExpired: "Udløbet",
-  metaCapiSkipNotFromMeta: "Ikke fra en Meta-annonce",
+  metaCapiSkipNotFromMeta: "Intet Meta lead-ID eller annonceklik",
   metaCapiSkipNoPixel: "Der var ikke valgt en pixel",
   metaCapiSkipSwitchedOff: "Slået fra",
   metaCapiTestCodePlaceholder: "Testkode",

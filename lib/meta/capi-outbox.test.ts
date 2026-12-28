@@ -41,15 +41,29 @@ function fakeAdmin() {
         }),
         update: (patch: Row) => {
           let hits = mocks.events
+          const apply = () => {
+            hits.forEach((e) => Object.assign(e, patch))
+            return { data: hits.map((e) => ({ ...e })), error: null }
+          }
           const query = {
             eq: (column: string, value: unknown) => {
               hits = hits.filter((e) => e[column] === value)
-              hits.forEach((e) => Object.assign(e, patch))
-              return Promise.resolve({ error: null })
+              return query
             },
-            in: () => query,
-            lt: () => query,
-            select: async () => ({ data: [], error: null }),
+            in: (column: string, values: unknown[]) => {
+              hits = hits.filter((e) => values.includes(e[column]))
+              return query
+            },
+            lt: (column: string, value: string) => {
+              hits = hits.filter((e) => String(e[column]) < value)
+              return query
+            },
+            select: () => query,
+            maybeSingle: async () => {
+              const { data } = apply()
+              return { data: data[0] ?? null, error: null }
+            },
+            then: (resolve: (result: unknown) => void) => resolve(apply()),
           }
           return query
         },
@@ -215,6 +229,35 @@ describe("when a step is reported", () => {
   it("leaves out Qualified after 28 days, but still reports the sale", async () => {
     const old = lead({ created_at: ago(40), lead_date: ago(40).slice(0, 10) })
     expect(await save(old, before("call_5"))).toEqual(["Purchase"])
+  })
+})
+
+describe("a step that was skipped before", () => {
+  const imported = (partial: Partial<LeadRow> = {}) =>
+    lead({ source: "import", legacy_id: null, created_at: ago(69), lead_date: ago(78).slice(0, 10), ...partial })
+
+  it("is sent once the lead can be matched, and never a second time", async () => {
+    expect(await save(imported(), before("call_5"))).toEqual([])
+    expect(mocks.events).toMatchObject([{ status: "skipped", skip_reason: "not_from_meta" }])
+
+    const fixed = imported({ legacy_id: "1980700602626642" })
+    expect(await save(fixed, before("call_5", 25_000))).toEqual(["Purchase"])
+    expect(mocks.events).toHaveLength(1)
+    expect(mocks.events[0]).toMatchObject({ status: "sent", skip_reason: null, value: 25_000 })
+    expect(mocks.post.mock.calls[0][2][0].user_data).toEqual({ lead_id: "1980700602626642" })
+
+    expect(await save(fixed, before("call_5", 25_000))).toEqual(["Purchase"])
+  })
+
+  it("stays skipped while nothing changed, and a refused step is not sent again", async () => {
+    await save(imported(), before("call_5"))
+    await save(imported(), before("call_5"))
+    expect(mocks.events).toHaveLength(1)
+    expect(sent()).toEqual([])
+
+    mocks.events[0] = { ...mocks.events[0], status: "failed", attempts: 60 }
+    await save(imported({ legacy_id: "1980700602626642" }), before("call_5"))
+    expect(sent()).toEqual([])
   })
 })
 

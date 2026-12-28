@@ -1201,7 +1201,7 @@ export const en: Messages = {
   metaCapiStatusFailed: "Failed",
   metaCapiStatusSkipped: "Skipped",
   metaCapiStatusExpired: "Expired",
-  metaCapiSkipNotFromMeta: "Not from a Meta ad",
+  metaCapiSkipNotFromMeta: "No Meta lead ID or ad click",
   metaCapiSkipNoPixel: "No pixel was chosen",
   metaCapiSkipSwitchedOff: "Switched off",
   metaCapiTestCodePlaceholder: "Test event code",

@@ -237,24 +237,43 @@ export async function queueLeadStageEvents(lead: LeadRow, previous: PreviousLead
       nowMs: now - (steps.length - 1 - index) * 1000,
       leadCreatedMs: Date.parse(lead.created_at) + index * 1000,
     })
+    const event = {
+      meta_lead_id: metaLeadIdFromLead(lead) ?? "",
+      event_time: new Date(eventTimeMs).toISOString(),
+      value: step.value,
+      currency: CAPI_CURRENCY,
+      status: skipReason ? "skipped" : "pending",
+      skip_reason: skipReason,
+    }
     const { data, error } = await admin
       .from("meta_capi_events")
       .insert({
         organization_id: lead.organization_id,
         lead_id: lead.id,
-        meta_lead_id: metaLeadIdFromLead(lead) ?? "",
         event_name: step.eventName,
-        event_time: new Date(eventTimeMs).toISOString(),
-        value: step.value,
-        currency: CAPI_CURRENCY,
-        status: skipReason ? "skipped" : "pending",
-        skip_reason: skipReason,
+        ...event,
       })
       .select("*")
       .single()
+    if (!error) {
+      if (!skipReason) queued.push(data as CapiEventRow)
+      continue
+    }
     // 23505 = this lead already has this step: never send twice.
-    if (error && error.code !== "23505") throw error
-    if (!error && !skipReason) queued.push(data as CapiEventRow)
+    if (error.code !== "23505") throw error
+    if (skipReason) continue
+    // Meta never got a skipped or expired step, so it may go out now that nothing stops it. The
+    // status check is part of the update: of two saves at once, only one can pick it up.
+    const { data: reopened, error: reopenError } = await admin
+      .from("meta_capi_events")
+      .update({ ...event, attempts: 0, last_error: null })
+      .eq("lead_id", lead.id)
+      .eq("event_name", step.eventName)
+      .in("status", ["skipped", "expired"])
+      .select("*")
+      .maybeSingle()
+    if (reopenError) throw reopenError
+    if (reopened) queued.push(reopened as CapiEventRow)
   }
   if (queued.length === 0) return
 
