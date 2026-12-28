@@ -1,4 +1,5 @@
-export const GRAPH_VERSION = process.env.META_GRAPH_API_VERSION || "v21.0"
+/** The Meta API version for every call. Meta retires a version about two years after its release. */
+export const GRAPH_VERSION = process.env.META_GRAPH_API_VERSION || "v25.0"
 
 export function normalizeMetaAccessToken(value: string): string {
   let token = String(value || "").trim()

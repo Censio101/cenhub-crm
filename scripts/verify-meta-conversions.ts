@@ -1,11 +1,10 @@
 /**
  * Checks the Meta side of "send won leads to Meta" for every client, read-only:
  *  - which pixels the system token can see on each linked ad account (the dropdown source)
- *  - how many leads carry a valid 15-17 digit Meta lead ID
+ *  - how many leads Meta can recognise, by lead ID or by ad click
  *  - the state of the outbox
  *
- * To also send ONE test event (shown only in Events Manager > Test events, never in real
- * reporting): AUDIT_ORG_SLUG=<slug> CAPI_TEST_CODE=<code from Events Manager> \
+ * To also send a "CRM test" event (never a Purchase, because Meta counts test events too): AUDIT_ORG_SLUG=<slug> CAPI_TEST_CODE=<code from Events Manager> \
  *   npm run db:verify-meta-conversions
  */
 import { readFileSync } from "node:fs"
@@ -31,7 +30,8 @@ loadEnvLocal()
 
 import { getMetaConfigRow } from "../lib/db/meta-config-repository"
 import { sendCapiTestEvent } from "../lib/meta/capi-outbox"
-import { isMetaLeadId } from "../lib/meta/conversions-api"
+import type { LeadRow } from "../lib/db/types"
+import { leadMatchKind } from "../lib/meta/conversions-api"
 import { fetchAdAccountPixels } from "../lib/meta/pixels"
 import { resolveMarketingAccessTokenForConfig } from "../lib/meta/resolve-page-access-token"
 import { createAdminClient } from "../lib/supabase/admin"
@@ -50,11 +50,15 @@ async function main() {
 
     const { data: leads } = await admin
       .from("leads")
-      .select("legacy_id, source, status")
+      .select("legacy_id, source, status, email, phone, custom_fields, created_at")
       .eq("organization_id", org.id)
-      .eq("source", "meta")
-    const metaLeads = (leads ?? []).filter((lead) => isMetaLeadId(lead.legacy_id as string))
-    const won = metaLeads.filter((lead) => lead.status === "won").length
+      .is("deleted_at", null)
+    const kinds = ((leads ?? []) as unknown as LeadRow[]).map((lead) => ({
+      kind: leadMatchKind(lead),
+      won: lead.status === "won",
+    }))
+    const count = (kind: string) => kinds.filter((lead) => lead.kind === kind).length
+    const won = kinds.filter((lead) => lead.kind && lead.won).length
 
     const { data: events } = await admin
       .from("meta_capi_events")
@@ -83,7 +87,9 @@ async function main() {
     console.log(`\n${org.slug}`)
     console.log(`  pixels:      ${pixelText}`)
     console.log(`  chosen:      ${config.meta_pixel_id || "-"} | switch: ${config.capi_enabled ? "on" : "off"}`)
-    console.log(`  Meta leads:  ${metaLeads.length} with a valid lead ID, ${won} won`)
+    console.log(
+      `  Meta leads:  ${count("lead_id")} with a lead ID, ${count("click")} with an ad click, ${won} won`
+    )
     console.log(
       `  outbox:      ${[...byStatus.entries()].map(([k, v]) => `${k} ${v}`).join(", ") || "empty"}`
     )

@@ -15,7 +15,7 @@ import {
   collectMetaLeadDisplayColumns,
   metaLeadFieldColumnLabel,
 } from "@/lib/meta/meta-lead-field-display"
-import { META_INSTANT_LEADS_PAGE_SIZE } from "@/lib/meta/meta-instant-forms-service"
+import { META_INSTANT_LEADS_PAGE_SIZE } from "@/lib/meta/instant-leads-page-size"
 import { adminFormNoticeDefaults } from "@/lib/admin/form-notice-defaults"
 import { Button } from "@/components/ui/button"
 import { FormNoticeStack } from "@/components/ui/form-notice"

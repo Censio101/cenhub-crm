@@ -15,7 +15,8 @@ import {
   META_CUSTOM_TARGET_PREFIX,
   type MetaFieldMapping,
 } from "@/lib/meta/meta-field-mapping"
-import { graphFetch } from "@/lib/meta/token"
+import { queueLeadStageEventsAfterResponse } from "@/lib/meta/capi-outbox"
+import { GRAPH_VERSION, graphFetch } from "@/lib/meta/token"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { recordLeadAuditEvent } from "@/lib/db/lead-audit-repository"
 import { leadAuditSnapshot } from "@/lib/db/lead-audit-repository"
@@ -32,7 +33,7 @@ export async function fetchMetaLeadDetails(
   leadId: string,
   accessToken: string
 ): Promise<MetaLeadPayload> {
-  const url = `https://graph.facebook.com/${process.env.META_GRAPH_API_VERSION || "v21.0"}/${leadId}?fields=${LEAD_FIELDS}`
+  const url = `https://graph.facebook.com/${GRAPH_VERSION}/${leadId}?fields=${LEAD_FIELDS}`
   return graphFetch<MetaLeadPayload>(url, accessToken)
 }
 
@@ -111,6 +112,7 @@ export async function ingestMetaLead(
   if (inserted.status === "won") {
     await syncCustomerForWonLead(inserted)
   }
+  queueLeadStageEventsAfterResponse(inserted, null)
 
   await recordLeadAuditEvent(
     supabase,

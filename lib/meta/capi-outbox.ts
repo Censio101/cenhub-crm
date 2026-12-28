@@ -3,18 +3,22 @@ import { after } from "next/server"
 
 import { getMetaConfigRow } from "@/lib/db/meta-config-repository"
 import type { LeadRow } from "@/lib/db/types"
+import { isLiveProductionApp } from "@/lib/env/deploy-target"
 import { isQualifiedStatus } from "@/lib/leads"
 import {
   CAPI_CURRENCY,
   CAPI_MAX_ATTEMPTS,
   CAPI_MAX_EVENT_AGE_MS,
+  CAPI_NEW_EVENT_NAME,
   CAPI_QUALIFIED_EVENT_NAME,
   CAPI_QUALIFIED_MAX_LEAD_AGE_MS,
+  CAPI_TEST_EVENT_NAME,
   CAPI_WON_EVENT_NAME,
-  buildQualifiedEvent,
-  buildWonEvent,
+  buildLeadEvent,
   isEventExpired,
-  isMetaLeadId,
+  leadMatchKind,
+  matchLead,
+  metaLeadIdFromLead,
   postCapiEvents,
   resolveEventTime,
   type CapiSendResult,
@@ -26,6 +30,7 @@ export type CapiEventRow = {
   id: string
   organization_id: string
   lead_id: string
+  /** Empty for a landing page lead: it is matched by its ad click instead. */
   meta_lead_id: string
   event_name: string
   event_time: string
@@ -39,7 +44,8 @@ export type CapiEventRow = {
   sent_at: string | null
 }
 
-export type CapiSkipReason = "not_from_meta" | "no_pixel"
+export type CapiSkipReason =
+  "not_from_meta" | "no_pixel" | "not_production" | "lead_deleted" | "switched_off"
 
 /**
  * Runs a task after the response was sent (so saving a lead is never slowed down or failed by
@@ -91,23 +97,38 @@ export async function sendQueuedCapiEvent(
   row: CapiEventRow,
   context: SendContext,
   now: number = Date.now()
-): Promise<"sent" | "failed" | "expired"> {
+): Promise<"sent" | "failed" | "expired" | "skipped"> {
   const eventTimeMs = Date.parse(row.event_time)
   if (isEventExpired(eventTimeMs, now)) {
     await admin.from("meta_capi_events").update({ status: "expired" }).eq("id", row.id)
     return "expired"
   }
 
-  const event =
-    row.event_name === CAPI_QUALIFIED_EVENT_NAME
-      ? buildQualifiedEvent({ eventId: row.id, metaLeadId: row.meta_lead_id, eventTimeMs })
-      : buildWonEvent({
-          eventId: row.id,
-          metaLeadId: row.meta_lead_id,
-          eventTimeMs,
-          value: Number(row.value ?? 0),
-          currency: row.currency,
-        })
+  // Read now, so contact details are never copied into the event table.
+  const { data: lead, error: leadError } = await admin
+    .from("leads")
+    .select("legacy_id, source, email, phone, custom_fields, created_at")
+    .eq("id", row.lead_id)
+    .is("deleted_at", null)
+    .maybeSingle()
+  if (leadError) throw leadError
+  const match = lead ? matchLead(lead as LeadRow) : null
+  if (!match) {
+    await admin
+      .from("meta_capi_events")
+      .update({ status: "skipped", skip_reason: lead ? "not_from_meta" : "lead_deleted" })
+      .eq("id", row.id)
+    return "skipped"
+  }
+
+  const event = buildLeadEvent({
+    eventName: row.event_name,
+    eventId: row.id,
+    eventTimeMs,
+    match,
+    value: row.value === null ? null : Number(row.value),
+    currency: row.currency,
+  })
   const result: CapiSendResult = await postCapiEvents(context.pixelId, context.token, [event])
 
   if (result.ok) {
@@ -137,117 +158,118 @@ export async function sendQueuedCapiEvent(
   return "failed"
 }
 
-type MetaConfigRow = NonNullable<Awaited<ReturnType<typeof getMetaConfigRow>>>
+/** What a lead looked like before a save. Null for a lead that was just created. */
+export type PreviousLead = Pick<LeadRow, "status" | "sales_price"> | null
 
-function isFromMetaForm(lead: LeadRow) {
-  return lead.source === "meta" && isMetaLeadId(lead.legacy_id)
-}
+type Step = { eventName: string; value: number | null; skipReason: CapiSkipReason | null }
 
-/** Records one event in the outbox and tries to send it right away. */
-async function enqueueEvent(
-  admin: SupabaseClient,
-  lead: LeadRow,
-  config: MetaConfigRow,
-  input: { eventName: string; value: number | null; skipReason: CapiSkipReason | null }
-): Promise<void> {
-  const now = Date.now()
-  const eventTimeMs = resolveEventTime({
-    nowMs: now,
-    leadCreatedMs: lead.created_at ? Date.parse(lead.created_at) : null,
-  })
+const hasPrice = (lead: Pick<LeadRow, "sales_price">) =>
+  Number.isFinite(Number(lead.sales_price)) && Number(lead.sales_price) > 0
 
-  const { data, error } = await admin
-    .from("meta_capi_events")
-    .insert({
-      organization_id: lead.organization_id,
-      lead_id: lead.id,
-      meta_lead_id: input.skipReason === "not_from_meta" ? "" : String(lead.legacy_id).trim(),
-      event_name: input.eventName,
-      event_time: new Date(eventTimeMs).toISOString(),
-      value: input.value,
-      currency: CAPI_CURRENCY,
-      status: input.skipReason ? "skipped" : "pending",
-      skip_reason: input.skipReason,
-    })
-    .select("*")
-    .single()
-
-  // 23505 = this lead already has this event: never send twice.
-  if (error) {
-    if (error.code === "23505") return
-    throw error
-  }
-  if (input.skipReason) return
-
-  const context = await loadSendContext(admin, config.organization_id, new Map())
-  if (typeof context === "string") return
-  await sendQueuedCapiEvent(admin, data as CapiEventRow, context, now)
+/** When the lead arrived at Meta or on the page, which can be long before it was saved here. */
+function arrivedMs(lead: Pick<LeadRow, "lead_date" | "lead_time" | "created_at">): number {
+  const written = Date.parse(`${lead.lead_date}T${lead.lead_time?.slice(0, 5) || "00:00"}:00Z`)
+  return Number.isNaN(written) ? Date.parse(lead.created_at) : written
 }
 
 /**
- * Called when a lead is saved. If it is a Meta lead that is now Won with a sales price, queue one
- * event for Meta and try to send it right away. Does nothing when the switch is off.
+ * The steps this save should report, in the order they happen. Steps before the one that was
+ * reached come along, so a lead that goes straight to Won still tells the whole story; the
+ * database drops the ones Meta already has.
+ *
+ * Only a change counts. Editing a lead that was won long ago must not report an old sale as new.
  */
-export async function queueWonLeadEvent(lead: LeadRow): Promise<void> {
-  if (lead.status !== "won") return
+export function leadStepsToReport(
+  lead: LeadRow,
+  previous: PreviousLead,
+  now: number = Date.now()
+): Step[] {
+  const isNew = previous === null
+  const qualified = isQualifiedStatus(lead.status) && !isQualifiedStatus(previous?.status)
+  const won = lead.status === "won" && (previous?.status !== "won" || !hasPrice(previous))
+  if (!isNew && !qualified && !won) return []
+
+  const kind = leadMatchKind(lead)
+  if (!kind) {
+    return won
+      ? [{ eventName: CAPI_WON_EVENT_NAME, value: null, skipReason: "not_from_meta" }]
+      : []
+  }
+
+  const steps: Step[] = []
+  const add = (eventName: string, value: number | null = null) =>
+    steps.push({ eventName, value, skipReason: null })
+  // A landing page already reports its new leads through the pixel. The age check keeps an import
+  // of old Meta leads quiet.
+  if (kind === "lead_id" && now - arrivedMs(lead) < CAPI_MAX_EVENT_AGE_MS) add(CAPI_NEW_EVENT_NAME)
+  if (qualified || won) {
+    // After 28 days it no longer helps Meta.
+    const age = now - Date.parse(lead.created_at)
+    if (!(age > CAPI_QUALIFIED_MAX_LEAD_AGE_MS)) add(CAPI_QUALIFIED_EVENT_NAME)
+  }
+  // No price yet: the sale is reported when the price is filled in.
+  if (won && hasPrice(lead)) add(CAPI_WON_EVENT_NAME, Number(lead.sales_price))
+  return steps
+}
+
+/** Records the steps of one save and tries to send them right away, in order. */
+export async function queueLeadStageEvents(lead: LeadRow, previous: PreviousLead): Promise<void> {
+  const now = Date.now()
+  const steps = leadStepsToReport(lead, previous, now)
+  if (steps.length === 0) return
 
   const admin = createAdminClient()
   const config = await getMetaConfigRow(admin, lead.organization_id)
   if (!config?.capi_enabled) return
+  const blocked: CapiSkipReason | null = !config.meta_pixel_id?.trim()
+    ? "no_pixel"
+    : !isLiveProductionApp()
+      ? "not_production"
+      : null
 
-  const value = lead.sales_price
-  const hasValue = value != null && Number.isFinite(Number(value)) && Number(value) > 0
+  const queued: CapiEventRow[] = []
+  for (const [index, step] of steps.entries()) {
+    const skipReason = step.skipReason ?? blocked
+    // Without a pixel only the sale is worth showing as skipped.
+    if (skipReason === "no_pixel" && step.eventName !== CAPI_WON_EVENT_NAME) continue
+    // One second apart, so Meta sees them in order.
+    const eventTimeMs = resolveEventTime({
+      nowMs: now - (steps.length - 1 - index) * 1000,
+      leadCreatedMs: Date.parse(lead.created_at) + index * 1000,
+    })
+    const { data, error } = await admin
+      .from("meta_capi_events")
+      .insert({
+        organization_id: lead.organization_id,
+        lead_id: lead.id,
+        meta_lead_id: metaLeadIdFromLead(lead) ?? "",
+        event_name: step.eventName,
+        event_time: new Date(eventTimeMs).toISOString(),
+        value: step.value,
+        currency: CAPI_CURRENCY,
+        status: skipReason ? "skipped" : "pending",
+        skip_reason: skipReason,
+      })
+      .select("*")
+      .single()
+    // 23505 = this lead already has this step: never send twice.
+    if (error && error.code !== "23505") throw error
+    if (!error && !skipReason) queued.push(data as CapiEventRow)
+  }
+  if (queued.length === 0) return
 
-  let skipReason: CapiSkipReason | null = null
-  if (!isFromMetaForm(lead)) skipReason = "not_from_meta"
-  else if (!config.meta_pixel_id?.trim()) skipReason = "no_pixel"
-  // No price yet: nothing to send. The event is queued when the price is filled in.
-  if (!skipReason && !hasValue) return
-
-  await enqueueEvent(admin, lead, config, {
-    eventName: CAPI_WON_EVENT_NAME,
-    value: hasValue ? Number(value) : null,
-    skipReason,
-  })
+  const context = await loadSendContext(admin, lead.organization_id, new Map())
+  if (typeof context === "string") return
+  for (const row of queued) {
+    // The hourly job sends the rest, so a later step never overtakes an earlier one.
+    if ((await sendQueuedCapiEvent(admin, row, context)) === "failed") return
+  }
 }
 
-/**
- * Called when a lead is saved. The first time a Meta lead reaches a qualified step, queue one
- * "Qualified" event. `previousStatus` is the status before this save (null for a new lead), so
- * editing an already qualified lead sends nothing. Leads that did not come from a Meta form, and
- * leads older than 28 days (too late to help Meta), are ignored without a trace.
- */
-export async function queueQualifiedLeadEvent(
-  lead: LeadRow,
-  previousStatus: string | null
-): Promise<void> {
-  if (!isQualifiedStatus(lead.status) || isQualifiedStatus(previousStatus)) return
-  if (!isFromMetaForm(lead)) return
-  const createdMs = lead.created_at ? Date.parse(lead.created_at) : NaN
-  if (Number.isFinite(createdMs) && Date.now() - createdMs > CAPI_QUALIFIED_MAX_LEAD_AGE_MS) return
-
-  const admin = createAdminClient()
-  const config = await getMetaConfigRow(admin, lead.organization_id)
-  if (!config?.capi_enabled || !config.meta_pixel_id?.trim()) return
-
-  await enqueueEvent(admin, lead, config, {
-    eventName: CAPI_QUALIFIED_EVENT_NAME,
-    value: null,
-    skipReason: null,
-  })
-}
-
-/**
- * Fire-and-forget wrapper used from the lead save paths; never throws. Qualified goes first so
- * that a lead that jumps straight to Won reports both stages in order.
- */
-export function queueLeadStageEventsAfterResponse(lead: LeadRow, previousStatus: string | null) {
-  const mayQualify = isQualifiedStatus(lead.status) && !isQualifiedStatus(previousStatus)
-  if (lead.status !== "won" && !mayQualify) return
-  runAfterResponse(async () => {
-    await queueQualifiedLeadEvent(lead, previousStatus)
-    await queueWonLeadEvent(lead)
-  })
+/** Fire-and-forget wrapper used from the lead save paths; never throws. */
+export function queueLeadStageEventsAfterResponse(lead: LeadRow, previous: PreviousLead) {
+  if (leadStepsToReport(lead, previous).length === 0) return
+  runAfterResponse(() => queueLeadStageEvents(lead, previous))
 }
 
 export type CapiFlushResult = {
@@ -265,6 +287,8 @@ export async function flushPendingCapiEvents(
 ): Promise<CapiFlushResult> {
   const now = options.now ?? Date.now()
   const result: CapiFlushResult = { sent: 0, failed: 0, expired: 0, switchedOff: 0, waiting: 0 }
+  // Staging holds a copy of the clients' data. Its events must never reach Meta.
+  if (!isLiveProductionApp()) return result
 
   // Anything older than Meta's 7 day limit can no longer be accepted.
   const cutoff = new Date(now - CAPI_MAX_EVENT_AGE_MS).toISOString()
@@ -281,12 +305,18 @@ export async function flushPendingCapiEvents(
     .select("*")
     .in("status", ["pending", "failed"])
     .lt("attempts", CAPI_MAX_ATTEMPTS)
-    .order("created_at", { ascending: true })
+    .order("event_time", { ascending: true })
     .limit(options.limit ?? 200)
   if (error) throw error
 
   const cache = new Map<string, SendContext | ContextError>()
+  // After a failed step, the lead's later steps wait for the next run.
+  const failedLeads = new Set<string>()
   for (const row of (data ?? []) as CapiEventRow[]) {
+    if (failedLeads.has(row.lead_id)) {
+      result.waiting += 1
+      continue
+    }
     const context = await loadSendContext(admin, row.organization_id, cache)
     if (context === "switched_off") {
       await admin
@@ -304,17 +334,35 @@ export async function flushPendingCapiEvents(
     const outcome = await sendQueuedCapiEvent(admin, row, context, now)
     if (outcome === "sent") result.sent += 1
     else if (outcome === "expired") result.expired += 1
-    else result.failed += 1
+    else if (outcome === "failed") {
+      result.failed += 1
+      failedLeads.add(row.lead_id)
+    }
   }
   return result
 }
 
 export type CapiOverview = {
   counts: Record<CapiEventRow["status"], number>
-  recent: Array<CapiEventRow & { lead_name: string }>
+  recent: Array<{
+    id: string
+    lead_name: string
+    event_name: string
+    status: CapiEventRow["status"]
+    /** `old_error`: skipped as "not from Meta" although it was, before that was corrected. */
+    skip_reason: string | null
+    last_error: string | null
+    value: number | null
+    currency: string
+    created_at: string
+  }>
+  /** Won leads from Meta that cannot be reported until a sales price is filled in. */
+  missingPrice: Array<{ id: string; name: string; wonDate: string | null }>
 }
 
-/** Counts and the latest events for the client's Meta settings page. */
+const MATCH_COLUMNS = "legacy_id, source, email, phone, custom_fields, created_at"
+
+/** Counts, the latest events and what is missing, for the client's Meta settings page. */
 export async function getCapiOverview(
   admin: SupabaseClient,
   organizationId: string,
@@ -323,34 +371,60 @@ export async function getCapiOverview(
   const statuses: CapiEventRow["status"][] = ["pending", "sent", "failed", "skipped", "expired"]
   const counts = { pending: 0, sent: 0, failed: 0, skipped: 0, expired: 0 }
 
-  await Promise.all(
-    statuses.map(async (status) => {
+  const [events, unpriced] = await Promise.all([
+    admin
+      .from("meta_capi_events")
+      .select(`*, leads ( full_name, ${MATCH_COLUMNS} )`)
+      .eq("organization_id", organizationId)
+      .order("created_at", { ascending: false })
+      .limit(limit),
+    admin
+      .from("leads")
+      .select(`id, full_name, won_date, ${MATCH_COLUMNS}`)
+      .eq("organization_id", organizationId)
+      .eq("status", "won")
+      .is("deleted_at", null)
+      .or("sales_price.is.null,sales_price.lte.0")
+      .order("won_date", { ascending: false }),
+    ...statuses.map(async (status) => {
       const { count } = await admin
         .from("meta_capi_events")
         .select("id", { count: "exact", head: true })
         .eq("organization_id", organizationId)
         .eq("status", status)
       counts[status] = count ?? 0
-    })
-  )
+    }),
+  ])
+  if (events.error) throw events.error
+  if (unpriced.error) throw unpriced.error
 
-  const { data, error } = await admin
-    .from("meta_capi_events")
-    .select("*, leads ( full_name )")
-    .eq("organization_id", organizationId)
-    .order("created_at", { ascending: false })
-    .limit(limit)
-  if (error) throw error
-
-  const recent = ((data ?? []) as Array<CapiEventRow & { leads?: { full_name: string } | null }>).map(
-    ({ leads, ...row }) => ({ ...row, lead_name: leads?.full_name ?? "" })
-  )
-  return { counts, recent }
+  return {
+    counts,
+    recent: ((events.data ?? []) as Array<CapiEventRow & { leads: LeadRow | null }>).map(
+      ({ leads: lead, ...row }) => ({
+        id: row.id,
+        lead_name: lead?.full_name ?? "",
+        event_name: row.event_name,
+        status: row.status,
+        skip_reason:
+          row.skip_reason === "not_from_meta" && lead && leadMatchKind(lead)
+            ? "old_error"
+            : row.skip_reason,
+        last_error: row.last_error,
+        value: row.value,
+        currency: row.currency,
+        created_at: row.created_at,
+      })
+    ),
+    missingPrice: ((unpriced.data ?? []) as unknown as LeadRow[])
+      .filter((lead) => leadMatchKind(lead) !== null)
+      .map((lead) => ({ id: lead.id, name: lead.full_name, wonDate: lead.won_date })),
+  }
 }
 
 /**
- * Sends one event to the client's Test events tab in Meta (nothing reaches real reporting), using
- * the most recent lead that came from a Meta form. For checking the setup.
+ * Checks the setup with the newest lead of each kind (Meta form and landing page). Meta also
+ * counts events sent with a test code, so these use their own name and are never a Purchase.
  */
 export async function sendCapiTestEvent(
   admin: SupabaseClient,
@@ -363,29 +437,38 @@ export async function sendCapiTestEvent(
   const token = resolveMarketingAccessTokenForConfig(row)
   if (!token) return { ok: false, message: "No Meta access token is configured." }
 
-  const { data } = await admin
+  const { data, error } = await admin
     .from("leads")
-    .select("legacy_id, created_at")
+    .select(MATCH_COLUMNS)
     .eq("organization_id", organizationId)
-    .eq("source", "meta")
-    .not("legacy_id", "is", null)
+    .is("deleted_at", null)
     .order("created_at", { ascending: false })
-    .limit(25)
-  const lead = (data ?? []).find((candidate) => isMetaLeadId(candidate.legacy_id as string))
-  if (!lead) return { ok: false, message: "This client has no lead from a Meta form yet." }
+    .limit(300)
+  if (error) throw error
+  const matches = ((data ?? []) as unknown as LeadRow[]).flatMap((lead) => matchLead(lead) ?? [])
+  const newest = (["lead_id", "click"] as const).flatMap(
+    (kind) => matches.find((match) => match.kind === kind) ?? []
+  )
+  if (newest.length === 0) return { ok: false, message: "This client has no lead from a Meta ad yet." }
 
   const now = Date.now()
-  const base = {
-    metaLeadId: String(lead.legacy_id).trim(),
-    eventTimeMs: resolveEventTime({ nowMs: now, leadCreatedMs: Date.parse(String(lead.created_at)) }),
+  const results: string[] = []
+  // One request each, so one kind being refused does not hide the other.
+  for (const match of newest) {
+    const label = match.kind === "lead_id" ? "Meta form lead" : "Landing page lead"
+    const event = buildLeadEvent({
+      eventName: CAPI_TEST_EVENT_NAME,
+      eventId: `test-${match.kind}-${now}`,
+      eventTimeMs: now,
+      match,
+      value: 1,
+    })
+    const result = await postCapiEvents(pixelId, token, [event], { testEventCode })
+    if (!result.ok) return { ok: false, message: `${label}: ${result.error ?? "Meta refused it."}` }
+    results.push(label)
   }
-  // Both events a real lead produces: it qualifies, then it is won.
-  const events = [
-    buildQualifiedEvent({ ...base, eventId: `test-q-${now}` }),
-    buildWonEvent({ ...base, eventId: `test-w-${now}`, value: 1 }),
-  ]
-  const result = await postCapiEvents(pixelId, token, events, { testEventCode })
-  return result.ok
-    ? { ok: true, message: "Test events sent (Qualified and Purchase). Open Events Manager > Test events to see them." }
-    : { ok: false, message: result.error ?? "Meta rejected the test event." }
+  return {
+    ok: true,
+    message: `Meta accepted: ${results.join(", ")}. Look for "${CAPI_TEST_EVENT_NAME}" under Test events.`,
+  }
 }

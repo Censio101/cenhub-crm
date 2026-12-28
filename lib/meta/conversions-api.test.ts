@@ -1,11 +1,21 @@
+import { createHash } from "node:crypto"
+
 import { afterEach, describe, expect, it, vi } from "vitest"
+
+import type { LeadRow } from "@/lib/db/types"
+
+const env = vi.hoisted(() => ({ live: true }))
+vi.mock("@/lib/env/deploy-target", () => ({ isLiveProductionApp: () => env.live }))
 
 import {
   CAPI_MAX_EVENT_AGE_MS,
-  buildWonEvent,
+  buildLeadEvent,
   isEventExpired,
   isMetaLeadId,
   isPermanentCapiError,
+  matchLead,
+  metaLeadIdFromLead,
+  normalizePhoneForMeta,
   postCapiEvents,
   resolveEventTime,
 } from "./conversions-api"
@@ -27,15 +37,89 @@ describe("isMetaLeadId", () => {
   })
 })
 
-describe("buildWonEvent", () => {
-  const event = buildWonEvent({
-    eventId: "evt-1",
-    metaLeadId: "12345678901234567",
-    eventTimeMs: 1_761_750_000_900,
-    value: 25_000,
+const sha = (value: string) => createHash("sha256").update(value).digest("hex")
+const lead = (partial: Record<string, unknown> = {}) =>
+  ({
+    legacy_id: "hook:f1:e260aafd-3ad0-4f2f",
+    source: "landing",
+    email: " Anna@Example.dk ",
+    phone: "+45 20 11 22 33",
+    custom_fields: {},
+    created_at: "2026-12-28T08:38:17.000Z",
+    ...partial,
+  }) as Parameters<typeof matchLead>[0]
+
+describe("metaLeadIdFromLead", () => {
+  const id = (legacy_id: string | null, source: LeadRow["source"] = "manual") =>
+    metaLeadIdFromLead({ legacy_id, source })
+
+  it("finds the ID however the lead arrived", () => {
+    expect(id("1178132838184170", "meta")).toBe("1178132838184170")
+    expect(id("1178132838184170")).toBe("1178132838184170")
+    expect(id("hook:1240da48-4064-4add-83aa-000000000000:123456789012345")).toBe("123456789012345")
   })
 
-  it("follows Meta's CRM payload: system generated, from the CRM, with value and currency", () => {
+  it("does not mistake other IDs for one", () => {
+    expect(id("hook:f1:88", "website")).toBeNull()
+    expect(id("hook:f1:lead_1766900000000_x")).toBeNull()
+    expect(id("lead-1766900000000")).toBeNull()
+    expect(id(null)).toBeNull()
+    // On a landing page a long number is the ID of the ad.
+    expect(id("120330000000000", "landing")).toBeNull()
+  })
+})
+
+describe("matchLead for a landing page", () => {
+  const fbc = "fb.1.1766900000000.IwAR0AbC_def-ghij"
+
+  it("uses the click, the browser ID and encrypted email and phone", () => {
+    const match = matchLead(lead({ custom_fields: { fbc, fbp: "fb.1.1766900000000.123456" } }))
+    expect(match).toEqual({
+      kind: "click",
+      userData: {
+        fbc,
+        fbp: "fb.1.1766900000000.123456",
+        em: [sha("anna@example.dk")],
+        ph: [sha("4520112233")],
+      },
+      original: { event_name: "Lead", event_time: 1_798_447_097, event_id: "e260aafd-3ad0-4f2f" },
+    })
+  })
+
+  it("builds the click from fbclid, also under a numbered key, without changing its letters", () => {
+    const match = matchLead(lead({ custom_fields: { fbc: "", fbclid_2: "IwAR0AbC_def-ghij" } }))
+    expect(match?.userData.fbc).toBe("fb.1.1798447097000.IwAR0AbC_def-ghij")
+  })
+
+  it("leaves out what is missing or broken", () => {
+    const match = matchLead(lead({ email: "", phone: "12", custom_fields: { fbc, fbp: "x" } }))
+    expect(match?.userData).toEqual({ fbc })
+  })
+
+  it("does not match a lead without a click, even with an email", () => {
+    expect(matchLead(lead())).toBeNull()
+    expect(matchLead(lead({ custom_fields: { fbp: "fb.1.1766900000000.1", fbc: "test" } }))).toBeNull()
+  })
+})
+
+describe("normalizePhoneForMeta", () => {
+  it("always gives digits with a country code", () => {
+    expect(normalizePhoneForMeta("20 11 22 33")).toBe("4520112233")
+    expect(normalizePhoneForMeta("+45 20112233")).toBe("4520112233")
+    expect(normalizePhoneForMeta("0045 20112233")).toBe("4520112233")
+    expect(normalizePhoneForMeta("4520112233")).toBe("4520112233")
+    expect(normalizePhoneForMeta("+298 123456")).toBe("298123456")
+    expect(normalizePhoneForMeta("123")).toBeNull()
+    expect(normalizePhoneForMeta("")).toBeNull()
+  })
+})
+
+describe("buildLeadEvent", () => {
+  const base = { eventId: "evt-1", eventTimeMs: 1_761_750_000_900 }
+  const match = { kind: "lead_id" as const, userData: { lead_id: "12345678901234567" } }
+
+  it("follows Meta's CRM payload for a lead with a Meta lead ID", () => {
+    const event = buildLeadEvent({ ...base, eventName: "Purchase", match, value: 25_000 })
     expect(event).toEqual({
       event_name: "Purchase",
       event_time: 1_761_750_000,
@@ -49,11 +133,18 @@ describe("buildWonEvent", () => {
         currency: "DKK",
       },
     })
+    // Text, so a 17 digit ID never loses digits.
+    expect(JSON.stringify(event)).toContain('"lead_id":"12345678901234567"')
   })
 
-  it("sends the lead ID as text so a 17 digit ID never loses digits", () => {
-    expect(typeof event.user_data.lead_id).toBe("string")
-    expect(JSON.stringify(event)).toContain('"lead_id":"12345678901234567"')
+  it("only gives a won lead a value, and leaves Meta's CRM fields out for a landing page", () => {
+    const qualified = buildLeadEvent({ ...base, eventName: "Qualified", match })
+    expect(qualified.custom_data).toEqual({ event_source: "crm", lead_event_source: "Censio CRM" })
+    const click = matchLead(lead({ custom_fields: { fbclid: "IwAR0AbC_def-ghij" } }))!
+    expect(buildLeadEvent({ ...base, eventName: "Qualified", match: click }).custom_data).toBeUndefined()
+    expect(
+      buildLeadEvent({ ...base, eventName: "Purchase", match: click, value: 100 }).custom_data
+    ).toEqual({ value: 100, currency: "DKK" })
   })
 })
 
@@ -84,13 +175,27 @@ describe("isPermanentCapiError", () => {
 })
 
 describe("postCapiEvents", () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    env.live = true
+  })
 
-  const event = buildWonEvent({
+  const event = buildLeadEvent({
+    eventName: "Purchase",
     eventId: "e",
-    metaLeadId: "123456789012345",
     eventTimeMs: 1_000_000,
+    match: { kind: "lead_id", userData: { lead_id: "123456789012345" } },
     value: 10,
+  })
+
+  it("lets local and staging send test events only", async () => {
+    env.live = false
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ events_received: 1 })))
+    vi.stubGlobal("fetch", fetchMock)
+    expect((await postCapiEvents("999", "tok", [event])).ok).toBe(false)
+    expect((await postCapiEvents("999", "tok", [event], { testEventCode: "  " })).ok).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect((await postCapiEvents("999", "tok", [event], { testEventCode: "TEST1" })).ok).toBe(true)
   })
 
   it("posts to the pixel's events edge with the token, and a test code when given", async () => {

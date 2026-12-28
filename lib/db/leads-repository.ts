@@ -158,7 +158,7 @@ export async function updateLeadById(
 
   const updatedRow = updated as LeadRow
   await syncCustomerForWonLead(updatedRow)
-  queueLeadStageEventsAfterResponse(updatedRow, row.status)
+  queueLeadStageEventsAfterResponse(updatedRow, row)
   // Only a save that really changed a value goes in the history.
   const changes = diffLeadRows(row, updatedRow)
   if (changes.length > 0) {

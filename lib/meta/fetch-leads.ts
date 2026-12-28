@@ -1,9 +1,7 @@
-import { fetchAllGraphPages, resolveMetaAccessToken } from "@/lib/meta/token"
+import { fetchAllGraphPages, GRAPH_VERSION, resolveMetaAccessToken } from "@/lib/meta/token"
 import type { MetaConfigRow } from "@/lib/db/meta-config-repository"
 import { decryptSecret } from "@/lib/meta/crypto"
 import type { MetaLeadPayload } from "@/lib/meta/lead-mapper"
-
-const GRAPH_VERSION = process.env.META_GRAPH_API_VERSION || "v21.0"
 
 function tokenFromConfig(row: MetaConfigRow) {
   return resolveMetaAccessToken({

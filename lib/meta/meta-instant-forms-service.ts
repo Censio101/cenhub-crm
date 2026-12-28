@@ -1,3 +1,4 @@
+import { META_INSTANT_LEADS_PAGE_SIZE } from "@/lib/meta/instant-leads-page-size"
 import {
   getMetaLeadsPreviewCacheMeta,
   listMetaLeadsPreviewFromCache,
@@ -215,9 +216,6 @@ export async function importMetaInstantLeads(
 
   return { scanned, imported, skipped: false }
 }
-
-/** Max rows returned per request (UI page size until pagination is wired). */
-export const META_INSTANT_LEADS_PAGE_SIZE = 50
 
 export type MetaInstantLeadPreviewRow = {
   metaLeadId: string

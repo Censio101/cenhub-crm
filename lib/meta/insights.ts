@@ -1,4 +1,4 @@
-import { graphFetch } from "@/lib/meta/token"
+import { graphFetch, GRAPH_VERSION } from "@/lib/meta/token"
 
 const INSIGHT_FIELDS =
   "spend,impressions,clicks,ctr,cpc,cpm,reach,frequency,date_start,date_stop"
@@ -41,8 +41,7 @@ function insightRowToMonthly(row: Record<string, unknown>): MonthlyInsight | nul
 export type MetricsInsightsRange = "maximum" | "ytd"
 
 function buildInsightsInitialUrl(adAccountId: string, range: MetricsInsightsRange): string {
-  const version = process.env.META_GRAPH_API_VERSION || "v21.0"
-  const base = `https://graph.facebook.com/${version}/act_${adAccountId}/insights?fields=${INSIGHT_FIELDS}&time_increment=monthly`
+  const base = `https://graph.facebook.com/${GRAPH_VERSION}/act_${adAccountId}/insights?fields=${INSIGHT_FIELDS}&time_increment=monthly`
 
   if (range === "ytd") {
     const year = new Date().getFullYear()

@@ -1,3 +1,4 @@
+import { META_INSTANT_LEADS_PAGE_SIZE } from "@/lib/meta/instant-leads-page-size"
 import { NextResponse } from "next/server"
 
 import {
@@ -7,7 +8,6 @@ import {
 import { getOrganizationBySlug } from "@/lib/db/organizations-repository"
 import {
   getMetaLeadsPreviewPage,
-  META_INSTANT_LEADS_PAGE_SIZE,
   syncMetaLeadsPreviewCache,
 } from "@/lib/meta/meta-instant-forms-service"
 import { createAdminClient } from "@/lib/supabase/admin"

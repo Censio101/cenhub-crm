@@ -2,45 +2,77 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { LeadRow } from "@/lib/db/types"
 
+type Row = Record<string, unknown>
+
 const mocks = vi.hoisted(() => ({
   config: null as null | Record<string, unknown>,
-  insertError: null as null | { code: string; message: string },
-  inserted: [] as Array<Record<string, unknown>>,
-  updates: [] as Array<Record<string, unknown>>,
+  live: true,
+  /** The event table. Like the real one, it takes each step of a lead only once. */
+  events: [] as Array<Record<string, unknown>>,
+  lead: null as null | Record<string, unknown>,
   post: vi.fn(),
 }))
 
 function fakeAdmin() {
   return {
-    from: () => {
-      let pendingInsert: Record<string, unknown> | null = null
-      const builder = {
-        insert(payload: Record<string, unknown>) {
-          pendingInsert = payload
-          if (!mocks.insertError) mocks.inserted.push(payload)
-          return builder
+    from: (table: string) => {
+      if (table === "leads") {
+        const query = {
+          select: () => query,
+          eq: () => query,
+          is: () => query,
+          maybeSingle: async () => ({ data: mocks.lead, error: null }),
+        }
+        return query
+      }
+      return {
+        insert: (payload: Row) => ({
+          select: () => ({
+            single: async () => {
+              const taken = mocks.events.some(
+                (e) => e.lead_id === payload.lead_id && e.event_name === payload.event_name
+              )
+              if (taken) return { data: null, error: { code: "23505", message: "duplicate" } }
+              const row = { id: `evt-${mocks.events.length + 1}`, attempts: 0, ...payload }
+              mocks.events.push(row)
+              return { data: row, error: null }
+            },
+          }),
+        }),
+        update: (patch: Row) => {
+          let hits = mocks.events
+          const query = {
+            eq: (column: string, value: unknown) => {
+              hits = hits.filter((e) => e[column] === value)
+              hits.forEach((e) => Object.assign(e, patch))
+              return Promise.resolve({ error: null })
+            },
+            in: () => query,
+            lt: () => query,
+            select: async () => ({ data: [], error: null }),
+          }
+          return query
         },
-        select() {
-          return builder
-        },
-        single() {
-          return Promise.resolve(
-            mocks.insertError
-              ? { data: null, error: mocks.insertError }
-              : { data: { id: "evt-1", attempts: 0, ...pendingInsert }, error: null }
-          )
-        },
-        update(patch: Record<string, unknown>) {
-          mocks.updates.push(patch)
-          return { eq: () => Promise.resolve({ error: null }) }
+        select: () => {
+          const query = {
+            in: (column: string, values: unknown[]) => {
+              rows = rows.filter((e) => values.includes(e[column]))
+              return query
+            },
+            lt: () => query,
+            order: () => query,
+            limit: async () => ({ data: rows.map((e) => ({ ...e })), error: null }),
+          }
+          let rows = mocks.events
+          return query
         },
       }
-      return builder
     },
   }
 }
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => fakeAdmin() }))
+vi.mock("@/lib/env/deploy-target", () => ({ isLiveProductionApp: () => mocks.live }))
 vi.mock("@/lib/db/meta-config-repository", () => ({
   getMetaConfigRow: async () => mocks.config,
 }))
@@ -59,190 +91,220 @@ vi.mock("@/lib/meta/conversions-api", async (importOriginal) => ({
 }))
 
 import {
-  queueQualifiedLeadEvent,
-  queueWonLeadEvent,
+  flushPendingCapiEvents,
+  leadStepsToReport,
+  queueLeadStageEvents,
   runAfterResponse,
+  type CapiEventRow,
   sendQueuedCapiEvent,
 } from "./capi-outbox"
+
+const DAY = 24 * 3600 * 1000
+const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString()
+const FUNNEL = "1240da48-4064-4add-8300-000000000000"
 
 function lead(partial: Partial<LeadRow> = {}): LeadRow {
   return {
     id: "lead-1",
     organization_id: "org-1",
-    legacy_id: "123456789012345",
+    legacy_id: "1234567890123456",
     status: "won",
     sales_price: 25_000,
-    source: "meta",
-    created_at: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(),
+    source: "manual",
+    email: "anna@example.dk",
+    phone: "+45 20 11 22 33",
+    custom_fields: {},
+    lead_date: ago(3).slice(0, 10),
+    lead_time: "10:00",
+    created_at: ago(3),
     ...partial,
   } as LeadRow
 }
 
+const landing = (partial: Partial<LeadRow> = {}) =>
+  lead({
+    source: "landing",
+    legacy_id: `hook:${FUNNEL}:e260aafd-3ad0-4f2f-9dce-9f5d8f076aec`,
+    custom_fields: { fbc: "fb.1.1766900000000.IwAR0abcdefghij" },
+    ...partial,
+  })
+
+/** Saves a lead and returns the names Meta received, in order. */
+async function save(current: LeadRow, previous: Parameters<typeof queueLeadStageEvents>[1]) {
+  mocks.lead = current as unknown as Row
+  await queueLeadStageEvents(current, previous)
+  return sent()
+}
+const sent = () => mocks.post.mock.calls.map((call) => call[2][0].event_name)
+const before = (status: string, sales_price: number | null = null) => ({ status, sales_price })
+const OK = { ok: true, status: 200, body: { events_received: 1 }, error: null, permanent: false }
+const DOWN = { ok: false, status: 500, body: null, error: "temporary", permanent: false }
+
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.config = { capi_enabled: true, meta_pixel_id: "999" }
-  mocks.insertError = null
-  mocks.inserted = []
-  mocks.updates = []
-  mocks.post.mockResolvedValue({ ok: true, status: 200, body: { events_received: 1 }, error: null, permanent: false })
+  mocks.live = true
+  mocks.events = []
+  mocks.lead = null
+  mocks.post.mockResolvedValue(OK)
 })
 
-describe("queueWonLeadEvent", () => {
-  it("queues and sends one event for a Meta lead that is won with a price", async () => {
-    await queueWonLeadEvent(lead())
-
-    expect(mocks.inserted).toHaveLength(1)
-    expect(mocks.inserted[0]).toMatchObject({
-      lead_id: "lead-1",
-      meta_lead_id: "123456789012345",
-      event_name: "Purchase",
-      value: 25_000,
-      currency: "DKK",
-      status: "pending",
-    })
-    expect(mocks.post).toHaveBeenCalledTimes(1)
-    const [pixelId, token, events] = mocks.post.mock.calls[0]
+describe("which leads are reported", () => {
+  it.each([
+    ["a Meta form", { source: "meta", legacy_id: "1234567890123456" }],
+    ["Make", { source: "manual", legacy_id: "1234567890123456" }],
+    ["Make, with the ID sent as externalId", { source: "manual", legacy_id: `hook:${FUNNEL}:123456789012345` }],
+  ] as const)("a won lead from %s is sent with its Meta lead ID", async (_name, patch) => {
+    expect(await save(lead(patch), before("call_2"))).toEqual(["New lead", "Qualified", "Purchase"])
+    const [pixelId, token, [event]] = mocks.post.mock.calls[2]
     expect([pixelId, token]).toEqual(["999", "token"])
-    expect(events[0].user_data.lead_id).toBe("123456789012345")
-    expect(events[0].custom_data.value).toBe(25_000)
-    expect(mocks.updates.at(-1)).toMatchObject({ status: "sent" })
+    expect(event.user_data).toEqual({ lead_id: patch.legacy_id.split(":").pop() })
+    expect(event.custom_data).toMatchObject({ value: 25_000, currency: "DKK", event_source: "crm" })
+    expect(mocks.events.every((e) => e.status === "sent")).toBe(true)
   })
 
-  it("does nothing when the switch is off or the lead is not won", async () => {
-    mocks.config = { capi_enabled: false, meta_pixel_id: "999" }
-    await queueWonLeadEvent(lead())
-    mocks.config = { capi_enabled: true, meta_pixel_id: "999" }
-    await queueWonLeadEvent(lead({ status: "call_1" }))
-
-    expect(mocks.inserted).toHaveLength(0)
-    expect(mocks.post).not.toHaveBeenCalled()
+  it("a won landing page lead is sent with its ad click, without 'New lead'", async () => {
+    expect(await save(landing(), before("proposal_sent"))).toEqual(["Qualified", "Purchase"])
+    const event = mocks.post.mock.calls[1][2][0]
+    expect(event.user_data.fbc).toBe("fb.1.1766900000000.IwAR0abcdefghij")
+    expect(event.user_data.lead_id).toBeUndefined()
+    // Contact details are read when sending, never stored with the event.
+    expect(JSON.stringify(mocks.events)).not.toContain("anna@example.dk")
   })
 
-  it("waits for a sales price instead of sending a value of zero", async () => {
-    await queueWonLeadEvent(lead({ sales_price: null }))
-    await queueWonLeadEvent(lead({ sales_price: 0 }))
-    expect(mocks.inserted).toHaveLength(0)
-    expect(mocks.post).not.toHaveBeenCalled()
-  })
-
-  it("records leads that did not come from a Meta form as skipped and sends nothing", async () => {
-    await queueWonLeadEvent(lead({ source: "website", legacy_id: "hook:f1:abc" }))
-
-    expect(mocks.inserted).toHaveLength(1)
-    expect(mocks.inserted[0]).toMatchObject({ status: "skipped", skip_reason: "not_from_meta" })
-    expect(mocks.post).not.toHaveBeenCalled()
-  })
-
-  it("records a skip when no pixel is chosen", async () => {
-    mocks.config = { capi_enabled: true, meta_pixel_id: "" }
-    await queueWonLeadEvent(lead())
-    expect(mocks.inserted[0]).toMatchObject({ status: "skipped", skip_reason: "no_pixel" })
-    expect(mocks.post).not.toHaveBeenCalled()
-  })
-
-  it("never sends the same lead twice", async () => {
-    mocks.insertError = { code: "23505", message: "duplicate key" }
-    await queueWonLeadEvent(lead())
-    expect(mocks.post).not.toHaveBeenCalled()
-  })
-
-  it("keeps a failed event for a retry and does not throw when Meta says no", async () => {
-    mocks.post.mockResolvedValue({
-      ok: false,
-      status: 500,
-      body: { error: { message: "temporary", code: 2 } },
-      error: "temporary",
-      permanent: false,
-    })
-    await expect(queueWonLeadEvent(lead())).resolves.toBeUndefined()
-    expect(mocks.updates.at(-1)).toMatchObject({ status: "failed", attempts: 1, last_error: "temporary" })
+  it("a won lead that did not come from Meta is recorded as skipped", async () => {
+    const website = lead({ source: "website", legacy_id: `hook:${FUNNEL}:88` })
+    expect(await save(website, before("call_1"))).toEqual([])
+    expect(mocks.events).toMatchObject([
+      { event_name: "Purchase", status: "skipped", skip_reason: "not_from_meta" },
+    ])
   })
 })
 
-describe("queueQualifiedLeadEvent", () => {
-  it("sends one Qualified event, without a value, the first time a Meta lead qualifies", async () => {
-    await queueQualifiedLeadEvent(lead({ status: "waiting_on_client", sales_price: null }), "call_2")
-
-    expect(mocks.inserted).toHaveLength(1)
-    expect(mocks.inserted[0]).toMatchObject({
-      lead_id: "lead-1",
-      event_name: "Qualified",
-      value: null,
-      status: "pending",
-    })
-    const events = mocks.post.mock.calls[0][2]
-    expect(events[0].event_name).toBe("Qualified")
-    expect(events[0].custom_data.value).toBeUndefined()
-    expect(events[0].user_data.lead_id).toBe("123456789012345")
+describe("when a step is reported", () => {
+  it("reports a new Meta lead at once, but not a landing page lead or an old one", () => {
+    const names = (row: LeadRow) => leadStepsToReport(row, null).map((step) => step.eventName)
+    expect(names(lead({ status: "new_waiting_call" }))).toEqual(["New lead"])
+    expect(names(landing({ status: "new_waiting_call" }))).toEqual([])
+    // Old Meta leads fetched today: saved now, but they arrived weeks ago.
+    const old = { status: "new_waiting_call", lead_date: ago(30).slice(0, 10), created_at: ago(0) }
+    expect(names(lead(old))).toEqual([])
   })
 
-  it("does nothing for calls, or when the lead was already qualified", async () => {
-    await queueQualifiedLeadEvent(lead({ status: "call_1" }), "new_waiting_call")
-    await queueQualifiedLeadEvent(lead({ status: "proposal_sent" }), "waiting_on_client")
-    expect(mocks.inserted).toHaveLength(0)
-    expect(mocks.post).not.toHaveBeenCalled()
+  it("sends each step once over the life of a lead", async () => {
+    await save(lead({ status: "new_waiting_call", sales_price: null }), null)
+    await save(lead({ status: "call_1", sales_price: null }), before("new_waiting_call"))
+    await save(lead({ status: "proposal_sent", sales_price: null }), before("call_1"))
+    await save(lead(), before("proposal_sent"))
+    await save(lead({ status: "lost" }), before("won", 25_000))
+    expect(await save(lead(), before("lost", 25_000))).toEqual(["New lead", "Qualified", "Purchase"])
   })
 
-  it("ignores leads that did not come from Meta, are too old, or when the switch is off", async () => {
-    await queueQualifiedLeadEvent(
-      lead({ status: "awaiting_proposal", source: "website", legacy_id: "hook:f1:abc" }),
-      "call_1"
-    )
-    await queueQualifiedLeadEvent(
-      lead({
-        status: "awaiting_proposal",
-        created_at: new Date(Date.now() - 40 * 24 * 3600 * 1000).toISOString(),
-      }),
-      "call_1"
-    )
+  it("waits for a sales price, then reports the sale", async () => {
+    expect(await save(lead({ sales_price: null }), before("call_3"))).not.toContain("Purchase")
+    await save(lead({ sales_price: 0 }), before("won"))
+    expect(sent()).not.toContain("Purchase")
+    expect(await save(lead(), before("won"))).toContain("Purchase")
+  })
+
+  it("does not report an old sale when a lead that was already won is edited", () => {
+    expect(leadStepsToReport(lead(), before("won", 25_000))).toEqual([])
+    expect(leadStepsToReport(lead({ sales_price: 30_000 }), before("won", 25_000))).toEqual([])
+  })
+
+  it("leaves out Qualified after 28 days, but still reports the sale", async () => {
+    const old = lead({ created_at: ago(40), lead_date: ago(40).slice(0, 10) })
+    expect(await save(old, before("call_5"))).toEqual(["Purchase"])
+  })
+})
+
+describe("order", () => {
+  it("gives the steps rising times", async () => {
+    await save(lead(), before("call_1"))
+    const times = mocks.post.mock.calls.map((call) => call[2][0].event_time)
+    expect(times).toEqual([...times].sort())
+    expect(new Set(times).size).toBe(3)
+    expect(Math.max(...times)).toBeLessThanOrEqual(Math.ceil(Date.now() / 1000))
+  })
+
+  it("holds back later steps while an earlier one fails, then sends them in order", async () => {
+    mocks.post.mockResolvedValue(DOWN)
+    expect(await save(lead(), before("call_1"))).toEqual(["New lead"])
+    expect(mocks.events.map((e) => e.status)).toEqual(["failed", "pending", "pending"])
+
+    expect(await flushPendingCapiEvents(fakeAdmin() as never)).toMatchObject({ failed: 1, waiting: 2 })
+    mocks.post.mockClear()
+    mocks.post.mockResolvedValue(OK)
+    expect(await flushPendingCapiEvents(fakeAdmin() as never)).toMatchObject({ sent: 3 })
+    expect(sent()).toEqual(["New lead", "Qualified", "Purchase"])
+  })
+})
+
+describe("when nothing may be sent", () => {
+  it("does nothing while the switch is off", async () => {
     mocks.config = { capi_enabled: false, meta_pixel_id: "999" }
-    await queueQualifiedLeadEvent(lead({ status: "awaiting_proposal" }), "call_1")
-    expect(mocks.inserted).toHaveLength(0)
-    expect(mocks.post).not.toHaveBeenCalled()
+    expect(await save(lead(), before("call_1"))).toEqual([])
+    expect(mocks.events).toEqual([])
   })
 
-  it("never sends Qualified twice for the same lead", async () => {
-    mocks.insertError = { code: "23505", message: "duplicate key" }
-    await queueQualifiedLeadEvent(lead({ status: "won" }), "call_3")
-    expect(mocks.post).not.toHaveBeenCalled()
+  it("shows the sale as skipped without a pixel", async () => {
+    mocks.config = { capi_enabled: true, meta_pixel_id: "" }
+    expect(await save(lead(), before("call_1"))).toEqual([])
+    expect(mocks.events).toMatchObject([{ event_name: "Purchase", skip_reason: "no_pixel" }])
+  })
+
+  it("never sends from local or staging, not even waiting events", async () => {
+    mocks.live = false
+    expect(await save(lead(), before("call_1"))).toEqual([])
+    expect(mocks.events.every((e) => e.skip_reason === "not_production")).toBe(true)
+    mocks.events.forEach((e) => (e.status = "pending"))
+    await flushPendingCapiEvents(fakeAdmin() as never)
+    expect(sent()).toEqual([])
   })
 })
 
 describe("sendQueuedCapiEvent", () => {
-  const row = {
-    id: "evt-9",
-    organization_id: "org-1",
-    lead_id: "lead-1",
-    meta_lead_id: "123456789012345",
-    event_name: "Purchase",
-    value: 100,
-    currency: "DKK",
-    status: "pending" as const,
-    attempts: 0,
-    last_error: null,
-    skip_reason: null,
-    created_at: new Date().toISOString(),
-    sent_at: null,
+  const row = (partial: Partial<CapiEventRow> = {}) => {
+    const event = {
+      id: "evt-9",
+      organization_id: "org-1",
+      lead_id: "lead-1",
+      meta_lead_id: "1234567890123456",
+      event_name: "Purchase",
+      event_time: ago(0),
+      value: 100,
+      currency: "DKK",
+      status: "pending",
+      attempts: 0,
+      last_error: null,
+      skip_reason: null,
+      created_at: ago(0),
+      sent_at: null,
+      ...partial,
+    } as CapiEventRow
+    mocks.events = [event as unknown as Row]
+    return event
   }
+  const send = (event: CapiEventRow) =>
+    sendQueuedCapiEvent(fakeAdmin() as never, event, { pixelId: "9", token: "t" })
 
-  it("expires an event older than 7 days instead of sending it", async () => {
-    const old = { ...row, event_time: new Date(Date.now() - 9 * 24 * 3600 * 1000).toISOString() }
-    const outcome = await sendQueuedCapiEvent(fakeAdmin() as never, old, { pixelId: "9", token: "t" })
-    expect(outcome).toBe("expired")
-    expect(mocks.post).not.toHaveBeenCalled()
+  it("expires an event older than 7 days", async () => {
+    mocks.lead = lead() as unknown as Row
+    expect(await send(row({ event_time: ago(9) }))).toBe("expired")
+    expect(sent()).toEqual([])
+  })
+
+  it("does not send a lead that was deleted in the meantime", async () => {
+    expect(await send(row())).toBe("skipped")
+    expect(mocks.events[0]).toMatchObject({ status: "skipped", skip_reason: "lead_deleted" })
+    expect(sent()).toEqual([])
   })
 
   it("stops retrying an event Meta rejects as invalid", async () => {
-    mocks.post.mockResolvedValue({
-      ok: false,
-      status: 400,
-      body: { error: { message: "Invalid lead_id", code: 100 } },
-      error: "Invalid lead_id",
-      permanent: true,
-    })
-    const fresh = { ...row, event_time: new Date().toISOString() }
-    await sendQueuedCapiEvent(fakeAdmin() as never, fresh, { pixelId: "9", token: "t" })
-    expect(mocks.updates.at(-1)).toMatchObject({ status: "failed", attempts: 60 })
+    mocks.lead = lead() as unknown as Row
+    mocks.post.mockResolvedValue({ ...DOWN, error: "Invalid lead_id", permanent: true })
+    expect(await send(row())).toBe("failed")
+    expect(mocks.events[0]).toMatchObject({ attempts: 60, last_error: "Invalid lead_id" })
   })
 })
 

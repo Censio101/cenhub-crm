@@ -46,6 +46,15 @@ const SKIP_LABEL: Record<string, MessageKey> = {
   not_from_meta: "metaCapiSkipNotFromMeta",
   no_pixel: "metaCapiSkipNoPixel",
   switched_off: "metaCapiSkipSwitchedOff",
+  not_production: "metaCapiSkipNotProduction",
+  lead_deleted: "metaCapiSkipLeadDeleted",
+  old_error: "metaCapiSkipOldError",
+}
+
+const EVENT_LABEL: Record<string, { key: MessageKey; tone: string }> = {
+  "New lead": { key: "metaCapiEventNew", tone: "bg-sky-50 text-sky-800" },
+  Qualified: { key: "metaCapiEventQualified", tone: "bg-violet-50 text-violet-700" },
+  Purchase: { key: "metaCapiEventWon", tone: "bg-orange-50 text-orange-700" },
 }
 
 function Switch({
@@ -211,6 +220,13 @@ export function AdminMetaConversionsPanel({
         })
   }
 
+  function formatDay(value: string) {
+    return new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString(
+      locale === "da" ? "da-DK" : "en-GB",
+      { day: "numeric", month: "short", year: "numeric" },
+    )
+  }
+
   const visibleStatuses = (["sent", "pending", "failed", "skipped", "expired"] as const).filter(
     (status) =>
       status === "sent" ||
@@ -277,7 +293,7 @@ export function AdminMetaConversionsPanel({
       ) : null}
 
       {state ? (
-        <div className="grid gap-3 border-t border-[#e8e0d8] bg-white px-4 py-3.5">
+        <div className="grid grid-cols-1 gap-3 border-t border-[#e8e0d8] bg-white px-4 py-3.5">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex flex-wrap gap-2">
               {visibleStatuses.map((status) => (
@@ -349,6 +365,27 @@ export function AdminMetaConversionsPanel({
             </p>
           ) : null}
 
+          {enabled && state.missingPrice.length > 0 ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3">
+              <p className="flex items-center gap-2 text-[13px] font-semibold text-amber-900">
+                <TriangleAlertIcon className="size-4 shrink-0" aria-hidden="true" />
+                {t("metaCapiMissingPrice", { count: state.missingPrice.length })}
+              </p>
+              <ul className="mt-2 max-h-48 divide-y divide-amber-200/70 overflow-y-auto">
+                {state.missingPrice.map((lead) => (
+                  <li key={lead.id} className="flex justify-between gap-3 py-1.5 text-[13px]">
+                    <span className="min-w-0 truncate font-medium text-foreground">
+                      {lead.name || "–"}
+                    </span>
+                    <span className="shrink-0 tabular-nums text-amber-900">
+                      {lead.wonDate ? formatDay(lead.wonDate) : "–"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           {state.recent.length > 0 ? (
             <div>
               <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -356,23 +393,21 @@ export function AdminMetaConversionsPanel({
               </p>
               <ul className="divide-y divide-[#eee7de] overflow-hidden rounded-xl border border-[#e8e0d8]">
                 {state.recent.map((event) => (
-                  <li key={event.id} className="flex items-center gap-3 px-3 py-2 text-[13px]">
+                  <li key={event.id} className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5 px-3 py-2 text-[13px] sm:flex-nowrap">
                     <span
                       className={cn(
                         "inline-flex w-[84px] shrink-0 justify-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold",
-                        event.event_name === "Qualified"
-                          ? "bg-violet-50 text-violet-700"
-                          : "bg-orange-50 text-orange-700",
+                        EVENT_LABEL[event.event_name]?.tone,
                       )}
                     >
-                      {event.event_name === "Qualified"
-                        ? t("metaCapiEventQualified")
-                        : t("metaCapiEventWon")}
+                      {EVENT_LABEL[event.event_name]
+                        ? t(EVENT_LABEL[event.event_name].key)
+                        : event.event_name}
                     </span>
-                    <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-                      {event.lead_name || "–"}
+                    <span className="min-w-0 flex-1 basis-[calc(100%-6.5rem)] font-medium text-foreground sm:basis-0">
+                      <span className="block truncate">{event.lead_name || "–"}</span>
                       {event.skip_reason || (event.last_error && event.status !== "sent") ? (
-                        <span className="ml-2 font-normal text-muted-foreground">
+                        <span className="block text-[12px] leading-snug font-normal text-muted-foreground">
                           {event.skip_reason
                             ? SKIP_LABEL[event.skip_reason]
                               ? t(SKIP_LABEL[event.skip_reason])
@@ -381,7 +416,7 @@ export function AdminMetaConversionsPanel({
                         </span>
                       ) : null}
                     </span>
-                    <span className="shrink-0 tabular-nums text-foreground">
+                    <span className={cn("shrink-0 tabular-nums text-foreground", event.value == null && "hidden sm:inline")}>
                       {event.value != null
                         ? `${Math.round(event.value).toLocaleString("da-DK")} ${event.currency}`
                         : "–"}

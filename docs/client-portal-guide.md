@@ -298,3 +298,13 @@ Per client, off by default. Censio admins write it at `/admin/clients/{slug}/ema
 - **Once per lead:** `claim_lead_welcome_send()` claims a row in `lead_welcome_sends` before anything is sent. It also allows one email per address per client in 24 hours, because the forms are public. Do not use the email history for this; it is trimmed after 7 days.
 - **Content:** `lib/email/lead-welcome-email.ts` stores structured content, never HTML, and builds both the preview and the email. A new format must be added there and in `LeadWelcomeEditor.tsx`.
 - **Staging and local** never send email. Use "Send test email" in production to see the real one.
+
+## Lead results sent to Meta
+
+Per client, switched on at `/admin/clients/{slug}/meta`. Reports the steps New lead, Qualified and Purchase (won, with its sales price) to the client's pixel.
+
+- **Which leads:** `matchLead()` in `lib/meta/conversions-api.ts` decides, never `lead.source`. A Meta form lead is matched by its Meta lead ID in `legacy_id`, also when it came through Make. A landing page lead is matched by its ad click (`fbc` or `fbclid`), so the page must send one of those. `metaAdId` is not used; it can be the ID of the ad.
+- **When:** `leadStepsToReport()` in `lib/meta/capi-outbox.ts`. Only a change counts, so editing a lead that was won long ago sends nothing. Each step is sent once per lead. A sale waits for a sales price.
+- **Contact details:** email and phone are hashed, only sent for landing page leads, and read when sending. They are never stored in `meta_capi_events`.
+- **Staging and local** never send real events. Meta also counts events sent with a test code, so the test button sends "CRM test" and never a Purchase.
+- **API version:** `GRAPH_VERSION` in `lib/meta/token.ts`, for every Meta call.
